@@ -7,10 +7,18 @@ import { HandlebarsHelpers } from "../src/scripts/handlebars-helpers.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ModuleApi, moduleApi } from "../src/scripts/api.js";
+import { BorderFrame } from "../src/scripts/border-control.js";
 import { onInit } from "../src/scripts/hooks/init.js";
 import { onSetup } from "../src/scripts/hooks/setup.js";
 import { onReady } from "../src/scripts/hooks/ready.js";
-import { MODULE_ID, MODULE_PATH, MODULE_TITLE, translationKey } from "../src/scripts/constants.js";
+import {
+  BORDER_FLAGS,
+  BORDER_SETTING_KEYS,
+  MODULE_ID,
+  MODULE_PATH,
+  MODULE_TITLE,
+  translationKey,
+} from "../src/scripts/constants.js";
 import { moduleSocket } from "../src/scripts/socket/module-socket.js";
 import { getLibWrapper, LibWrapperFallback } from "../src/scripts/lib/libwrapper-shim.js";
 import { configureLogging, reportError } from "../src/scripts/logger.js";
@@ -422,4 +430,245 @@ test("template helpers use the module namespace and preserve existing registrati
   assert.throws(() => ConflictingHelpers.register(), /already registered/);
   assert.equal(registry[key], CustomHelpers.helpers.localize);
   assert.equal(Object.hasOwn(registry, `${MODULE_ID}-fresh`), false);
+});
+
+const BORDER_SETTING_DEFAULTS = {
+  [BORDER_SETTING_KEYS.enabled]: true,
+  [BORDER_SETTING_KEYS.removeBorders]: "0",
+  [BORDER_SETTING_KEYS.permanentBorder]: false,
+  [BORDER_SETTING_KEYS.borderWidth]: 4,
+  [BORDER_SETTING_KEYS.borderGridScale]: false,
+  [BORDER_SETTING_KEYS.borderOffset]: 0,
+  [BORDER_SETTING_KEYS.circleBorders]: false,
+  [BORDER_SETTING_KEYS.zoomScaling]: false,
+  [BORDER_SETTING_KEYS.scaleBorder]: false,
+  [BORDER_SETTING_KEYS.colorFrom]: "token-disposition",
+  [BORDER_SETTING_KEYS.controlledColor]: "#112233",
+  [BORDER_SETTING_KEYS.controlledColorEx]: "#445566",
+  [BORDER_SETTING_KEYS.hostileColor]: "#aa0000",
+  [BORDER_SETTING_KEYS.hostileColorEx]: "#bb0000",
+  [BORDER_SETTING_KEYS.friendlyColor]: "#00aa00",
+  [BORDER_SETTING_KEYS.friendlyColorEx]: "#00bb00",
+  [BORDER_SETTING_KEYS.neutralColor]: "#f1d836",
+  [BORDER_SETTING_KEYS.neutralColorEx]: "#c0c000",
+  [BORDER_SETTING_KEYS.partyColor]: "#33bc4e",
+  [BORDER_SETTING_KEYS.partyColorEx]: "#22aa33",
+  [BORDER_SETTING_KEYS.secretColor]: "#ff00ff",
+  [BORDER_SETTING_KEYS.secretColorEx]: "#aa00aa",
+  [BORDER_SETTING_KEYS.actorFolderColorEx]: "#123456",
+  [BORDER_SETTING_KEYS.customDispositionColorEx]: "#654321",
+};
+
+function withBorderEnvironment(t, overrides = {}) {
+  const previousGame = globalThis.game;
+  const previousConfig = globalThis.CONFIG;
+  const previousConst = globalThis.CONST;
+  const settings = { ...BORDER_SETTING_DEFAULTS, ...overrides };
+  globalThis.game = {
+    user: { isGM: true },
+    settings: {
+      get(namespace, key) {
+        assert.equal(namespace, MODULE_ID);
+        return settings[key];
+      },
+    },
+  };
+  globalThis.CONFIG = { Canvas: { objectBorderThickness: 4, dispositionColors: {} } };
+  globalThis.CONST = { TOKEN_DISPOSITIONS: { HOSTILE: -1, NEUTRAL: 0, FRIENDLY: 1, SECRET: -2 } };
+  BorderFrame.defaultColors = null;
+  t.after(() => {
+    BorderFrame.defaultColors = null;
+    if (previousGame === undefined) delete globalThis.game;
+    else globalThis.game = previousGame;
+    if (previousConfig === undefined) delete globalThis.CONFIG;
+    else globalThis.CONFIG = previousConfig;
+    if (previousConst === undefined) delete globalThis.CONST;
+    else globalThis.CONST = previousConst;
+  });
+  return settings;
+}
+
+function createBorderToken({ shape, flags = {}, ...overrides } = {}) {
+  const calls = [];
+  const border = {
+    position: { set: (x, y) => calls.push({ call: "position", args: [x, y] }) },
+    clear: () => calls.push({ call: "clear" }),
+    stroke: (style) => {
+      calls.push({ call: "stroke", style });
+      return border;
+    },
+  };
+  for (const name of ["circle", "ellipse", "poly", "roundRect"]) {
+    border[name] = (...args) => {
+      calls.push({ call: name, args });
+      return border;
+    };
+  }
+  const token = {
+    border,
+    calls,
+    document: {
+      x: 100,
+      y: 200,
+      width: 1,
+      height: 1,
+      disposition: 0,
+      texture: { scaleX: 1, scaleY: 1 },
+      getFlag: (scope, key) => (scope === MODULE_ID ? flags[key] : undefined),
+    },
+    w: 100,
+    h: 100,
+    center: { x: 150, y: 250 },
+    visible: true,
+    controlled: false,
+    isOwner: true,
+    hover: false,
+    layer: { highlightObjects: false },
+    ...overrides,
+  };
+  if (shape !== undefined) token.shape = shape;
+  return token;
+}
+
+test("the border follows the core token shape without reading the core border color", (t) => {
+  withBorderEnvironment(t);
+  const token = createBorderToken({ shape: { x: 50, y: 50, radius: 50 } });
+  token._getBorderColor = () => {
+    throw new Error("The border must not read the core border color.");
+  };
+
+  BorderFrame.newBorder.call(token);
+
+  assert.deepEqual(
+    token.calls.filter((entry) => entry.call === "circle"),
+    [
+      { call: "circle", args: [50, 50, 54] },
+      { call: "circle", args: [50, 50, 54] },
+    ],
+  );
+  assert.deepEqual(
+    token.calls.filter((entry) => entry.call === "stroke").map((entry) => entry.style),
+    [
+      { width: 4, color: 0xc0c000, alignment: 0.75, join: "round" },
+      { width: 2, color: 0xf1d836, alignment: 1, join: "round" },
+    ],
+  );
+});
+
+test("the border converts ellipse, polygon, centered and rectangular core shapes", (t) => {
+  withBorderEnvironment(t);
+
+  const ellipseToken = createBorderToken({ shape: { x: 50, y: 50, halfWidth: 50, halfHeight: 30 } });
+  BorderFrame.newBorder.call(ellipseToken);
+  assert.deepEqual(
+    ellipseToken.calls.find((entry) => entry.call === "ellipse"),
+    { call: "ellipse", args: [50, 50, 54, 34] },
+  );
+
+  const polygonToken = createBorderToken({ shape: { points: [0, 0, 100, 0, 100, 100, 0, 100] } });
+  BorderFrame.newBorder.call(polygonToken);
+  assert.deepEqual(
+    polygonToken.calls.find((entry) => entry.call === "poly"),
+    {
+      call: "poly",
+      args: [
+        [
+          { x: 0, y: 0 },
+          { x: 100, y: 0 },
+          { x: 100, y: 100 },
+          { x: 0, y: 100 },
+        ],
+      ],
+    },
+  );
+
+  const centeredToken = createBorderToken({ shape: { x: 0, y: 0, radius: 50 } });
+  BorderFrame.newBorder.call(centeredToken);
+  assert.deepEqual(
+    centeredToken.calls.find((entry) => entry.call === "circle"),
+    {
+      call: "circle",
+      args: [50, 50, 54],
+    },
+  );
+
+  const rectToken = createBorderToken({ shape: { x: 0, y: 0, width: 100, height: 100 } });
+  BorderFrame.newBorder.call(rectToken);
+  assert.deepEqual(
+    rectToken.calls.find((entry) => entry.call === "roundRect"),
+    {
+      call: "roundRect",
+      args: [0, 0, 100, 100, 3],
+    },
+  );
+});
+
+test("the border offset expands the core shape and the fallback keeps a rounded rectangle", (t) => {
+  withBorderEnvironment(t, { [BORDER_SETTING_KEYS.borderOffset]: 5 });
+
+  const offsetToken = createBorderToken({ shape: { x: 0, y: 0, width: 100, height: 100 } });
+  BorderFrame.newBorder.call(offsetToken);
+  assert.deepEqual(
+    offsetToken.calls.find((entry) => entry.call === "roundRect"),
+    {
+      call: "roundRect",
+      args: [-5, -5, 110, 110, 3],
+    },
+  );
+
+  const fallbackToken = createBorderToken();
+  BorderFrame.newBorder.call(fallbackToken);
+  assert.deepEqual(
+    fallbackToken.calls.find((entry) => entry.call === "roundRect"),
+    {
+      call: "roundRect",
+      args: [0, 0, 100, 100, 3],
+    },
+  );
+});
+
+test("the border color wrapper returns the module color and delegates when the border is inactive", (t) => {
+  withBorderEnvironment(t);
+  const wrapped = () => 0xabcdef;
+
+  assert.equal(BorderFrame.newBorderColor.call(createBorderToken(), wrapped), 0xf1d836);
+  assert.equal(BorderFrame.newBorderColor.call(createBorderToken({ controlled: true }), wrapped), 0x112233);
+  assert.equal(
+    BorderFrame.newBorderColor.call(createBorderToken({ flags: { [BORDER_FLAGS.DISABLE]: true } }), wrapped),
+    0xabcdef,
+  );
+  assert.equal(BorderFrame.newBorderColor.call(createBorderToken(), undefined), 0xf1d836);
+});
+
+test("the fallback wrapper keeps the core border color in the chain", (t) => {
+  withBorderEnvironment(t);
+  const previousToken = globalThis.Token;
+  class Token {
+    _getBorderColor() {
+      return 0x123456;
+    }
+  }
+  globalThis.Token = Token;
+  t.after(() => {
+    if (previousToken === undefined) delete globalThis.Token;
+    else globalThis.Token = previousToken;
+  });
+
+  LibWrapperFallback.register(MODULE_ID, "Token.prototype._getBorderColor", BorderFrame.newBorderColor, "WRAPPER");
+
+  const active = new Token();
+  active.document = { getFlag: () => undefined };
+  active.isOwner = true;
+  active.controlled = false;
+  active.hover = false;
+  active.layer = { highlightObjects: false };
+  assert.equal(active._getBorderColor(), 0xf1d836);
+
+  const disabled = new Token();
+  disabled.document = { getFlag: (scope, key) => key === BORDER_FLAGS.DISABLE };
+  disabled.isOwner = true;
+  disabled.controlled = false;
+  disabled.hover = false;
+  disabled.layer = { highlightObjects: false };
+  assert.equal(disabled._getBorderColor(), 0x123456);
 });

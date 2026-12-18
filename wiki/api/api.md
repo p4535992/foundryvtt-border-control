@@ -62,7 +62,8 @@ api.refreshBorders();
 console.log(api.border.dispositions);
 ```
 
-- `api.border` returns the `BorderFrame` class. Its static methods `newBorder()` and `newBorderColor()` are the overrides registered on `Token.prototype._refreshBorder` and `Token.prototype._getBorderColor`; call them with the token as `this`.
+- `api.border` returns the `BorderFrame` class. Its static methods `newBorder()` and `newBorderColor()` are registered on `Token.prototype._refreshBorder` as an override and on `Token.prototype._getBorderColor` as a wrapper; call them with the token as `this`. `newBorderColor(wrapped)` calls `wrapped` when the module does not draw the border.
+- `api.border.isBorderActive(token)` reports whether the module draws the border of a token, and `api.border.selectBorderGraphic(token)` returns the `BorderControlGraphic` chosen from the settings and token flags.
 - `api.border.refreshTokens()` and `api.refreshBorders()` redraw the borders of every canvas token. Both are safe when no canvas is active.
 - `api.border.onInit()` reloads the disposition colors from the current settings. It runs during ready and is called again when a border is drawn before initialization finished.
 - `api.border.retrieveListBorderControl(token)` returns the configured colors and the token flag overrides for one token.

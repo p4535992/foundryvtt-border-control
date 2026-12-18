@@ -19,12 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt the module on the Foundry VTT v14 module template: ESM sources, Vite build, ApplicationV2 windows, typed declarations and release tooling.
 - Ported the border rendering to the PixiJS v8 graphics API, replacing the legacy `beginFill` and `lineStyle` calls with `stroke()`.
-- Border shapes are built from the v14 grid API (`getShape` and `getCenterPoint`), so hexagonal borders follow the real cell polygon.
+- Border shapes follow the shape computed by the core Token class (`token.shape`), including ellipse and trapezoid tokens; the grid polygon and the rounded rectangle remain as fallbacks.
+- `Token.prototype._getBorderColor` is registered as a `WRAPPER` that calls the core lookup when the module does not draw the border, while `Token.prototype._refreshBorder` stays an `OVERRIDE`.
 - Border color, width, offset, grid scaling, zoom scaling and permanent borders are configurable through module settings.
 - Token configuration and HUD controls are injected from the generic `render` hook as well as the legacy render hooks, and skip elements they already added.
 
 ### Fixed
 
+- The border color is selected directly from the settings and token flags instead of being recovered by comparing the color returned by the core lookup, so another module that wraps the color lookup no longer hides the border and tokens sharing a color keep the right outer color.
 - Hexagonal token borders no longer drift away from the cell when the token is not at the scene origin.
 - Setting changes redraw every token border instead of leaving stale geometry on the canvas.
 

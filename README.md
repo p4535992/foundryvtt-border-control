@@ -27,12 +27,12 @@ The module replaces the core token border drawing and leaves the rest of the tok
 ## Features
 
 - **Disposition colors.** Controlled, friendly, neutral, hostile, party and secret tokens each use a configurable inner and outer color. The defaults follow the core disposition colors.
-- **Border shapes.** Use the default rounded rectangle, a circle for round tokens, or the real grid cell polygon on hexagonal grids.
+- **Border shapes.** Follow the token shape computed by Foundry, so round, elliptical, hexagonal and rectangular tokens keep their own outline, or force a circle for every token.
 - **Width, offset and scaling.** Set the border width, an external offset, grid-size scaling, texture-scale following, zoom scaling and a permanent border for every token.
 - **Per-token overrides.** The token configuration window gains a **Border Control** tab with a flag that disables the border and custom inner and outer colors with frame and base opacity.
 - **Token HUD toggle.** A GM can toggle the border of every controlled token from the HUD. A right click on the same button opens the custom color dialog.
 - **Color source.** Border colors follow either the token disposition or the actor folder color.
-- **Optional libWrapper support.** The module uses [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) when it is active and a bundled compatibility shim otherwise.
+- **libWrapper support.** The module uses [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) when it is active, which keeps other modules in the border color chain, and a bundled compatibility shim otherwise.
 
 ## Requirements
 

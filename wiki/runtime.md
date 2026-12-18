@@ -23,7 +23,7 @@ The runtime is JavaScript ES modules targeting Foundry VTT 14. Foundry loads the
 | `src/scripts/handlebars-helpers.js`            | Module-scoped template helper registration during init                                        |
 | `src/scripts/logger.js`                        | Module diagnostics and user-facing error reporting                                            |
 | `src/scripts/applications/module-settings.js`  | `ModuleSettingsApplication`                                                                   |
-| `src/scripts/wrappers.js`                      | Optional libWrapper registrations; empty by default                                           |
+| `src/scripts/wrappers.js`                      | libWrapper registrations for the border refresh and color lookup                              |
 | `src/scripts/lib/libwrapper-shim.js`           | Attributed, limited libWrapper fallback                                                       |
 | `src/lang/`                                    | Translation JSON authored under the `__MODULE_ID__` root                                      |
 | `src/templates/module-settings.hbs`            | Settings application template                                                                 |
@@ -186,16 +186,17 @@ Use it as `{{my-module-uppercase label}}`. Regular Handlebars expressions escape
 
 ## Border rendering
 
-The module replaces the core token border drawing instead of adding a second frame. `BorderFrame.newBorder()` clears `token.border`, positions it at the token origin, resolves the graphic from the core border color, and strokes the outer and inner layers with the PixiJS v8 `Graphics` API. `BorderFrame.newBorderColor()` chooses the inner color from the disposition, the actor folder color, or the token flags.
+The module replaces the core token border drawing instead of adding a second frame. `BorderFrame.newBorder()` clears `token.border`, positions it at the token origin, selects the border colors directly from the settings and token flags, and strokes the outer and inner layers with the PixiJS v8 `Graphics` API. `BorderFrame.selectBorderGraphic()` performs that selection for both the drawing and the color lookup, so no color is recovered by comparing hex values. `BorderFrame.newBorderColor()` returns the inner color of the same selection.
 
 - Geometry comes from the settings: border width, grid scale, offset, zoom scaling, texture scale, circle borders, and permanent borders.
-- On a hexagonal grid a single-cell token uses the polygon returned by `Grid.getShape()`. The points are expressed relative to the token origin because the border `Graphics` lives inside the GridLayer.
-- The token configuration tab and the HUD toggle are added by `renderTokenConfig` and `renderTokenHUD`, and by a generic `render` listener that filters on the application class name. Both paths are idempotent, so a client that fires both hooks still gets one tab and one button.
+- The border follows `token.shape`, which the core Token class computes for the current grid and token configuration, so ellipse and trapezoid tokens keep their own outline. Circle, ellipse, polygon and rectangle shapes are read from the core shape and expressed relative to the token origin because the border `Graphics` lives inside the GridLayer. A shape expressed around the token center is shifted by half the token size; confirm the coordinate space on the installed Foundry build.
+- When the token exposes no usable shape, a single-cell hexagonal token falls back to the polygon returned by `Grid.getShape()`, and every other token falls back to a rounded rectangle.
+- `BorderFrame.isBorderActive()` decides whether the module draws the border: it applies the **Remove borders** setting and the per-token disable flag. The token configuration tab and the HUD toggle are added by `renderTokenConfig` and `renderTokenHUD`, and by a generic `render` listener that filters on the application class name. Both paths are idempotent, so a client that fires both hooks still gets one tab and one button.
 - `BorderFrame.refreshTokens()` redraws every placeable. It runs after a setting change and on `canvasPan` while zoom scaling is on.
 
-## Optional libWrapper integration
+## libWrapper integration
 
-`src/scripts/wrappers.js` registers two `OVERRIDE` wrappers while **Enable Border Control** is on: `Token.prototype._refreshBorder` runs `BorderFrame.newBorder` and `Token.prototype._getBorderColor` runs `BorderFrame.newBorderColor`. Both receive the token as `this`, which matches the v14 no-argument signatures of the core methods.
+`src/scripts/wrappers.js` registers two wrappers while **Enable Border Control** is on. `Token.prototype._refreshBorder` is an `OVERRIDE` that runs `BorderFrame.newBorder`, because the module replaces the core drawing entirely. `Token.prototype._getBorderColor` is a `WRAPPER` that runs `BorderFrame.newBorderColor`, which returns the module color and calls the wrapped core lookup when the module does not draw the border. Both receive the token as `this`, which matches the v14 no-argument signatures of the core methods. The manifest recommends the lib-wrapper module because a `WRAPPER` keeps other modules in the chain and reports conflicts to the GM.
 
 The adapter selects `globalThis.libWrapper` when available. Its attributed fallback supports basic methods and getters/setters through explicit property paths, preserving the wrapped context and result. It does not promise complete libWrapper priorities, conflict handling, or unregistration. Features needing the full library should declare that dependency.
 

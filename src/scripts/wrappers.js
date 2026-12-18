@@ -13,13 +13,15 @@ let fallbackWarningScheduled = false;
 
 /**
  * Collect the wrapper definitions that are active for the current world.
+ * The border refresh is replaced outright, while the border color lookup stays a
+ * wrapper so the original core lookup still runs when this module skips the border.
  * @returns {{target: string, wrapper: (...args: unknown[]) => unknown, type: string, options: object}[]}
  */
 function getConfiguredDefinitions() {
   if (!isBorderControlEnabled()) return [];
   return [
     { target: "Token.prototype._refreshBorder", wrapper: BorderFrame.newBorder, type: "OVERRIDE", options: {} },
-    { target: "Token.prototype._getBorderColor", wrapper: BorderFrame.newBorderColor, type: "OVERRIDE", options: {} },
+    { target: "Token.prototype._getBorderColor", wrapper: BorderFrame.newBorderColor, type: "WRAPPER", options: {} },
   ];
 }
 

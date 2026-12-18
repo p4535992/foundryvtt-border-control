@@ -10,7 +10,6 @@ import { BORDER_FLAGS, BORDER_SETTING_KEYS, MODULE_ID, MODULE_PATH, translationK
 import { reportError } from "./logger.js";
 import {
   dispositionColorNumber,
-  hexColorToNumber,
   isRealNumber,
   normalizeHexColor,
   readBorderSetting,
@@ -31,6 +30,9 @@ const DISPOSITION_COLOR_SETTINGS = Object.freeze([
 /** Neutral color used when no configured color matches the token. */
 const FALLBACK_COLOR = "#f1d836";
 
+/** Tolerance in pixels when comparing a core shape with the token box. */
+const SHAPE_EPSILON = 1;
+
 /**
  * Build a border description from two authored hex colors.
  * @param {unknown} innerHex - Inner border color.
@@ -44,19 +46,6 @@ function createGraphic(innerHex, outerHex, icon = "") {
     EX_S: normalizeHexColor(outerHex, "#000000"),
     ICON: icon ?? "",
   });
-}
-
-/**
- * Normalize the value returned by the core border color lookup.
- * @param {unknown} value - Number, hex string or color-like object.
- * @returns {{hex: string, number: number}}
- */
-function normalizeBorderColor(value) {
-  if (isRealNumber(value)) {
-    return { hex: `#${(value >>> 0).toString(16).padStart(6, "0")}`, number: value };
-  }
-  const hex = normalizeHexColor(typeof value === "string" ? value : value?.css, "#000000");
-  return { hex, number: hexColorToNumber(hex) };
 }
 
 /**
@@ -142,6 +131,196 @@ function buildHexBorderPoints(token, { offset, scale }) {
 }
 
 /**
+ * Read the shape computed by the core Token class.
+ * @param {TokenPlaceable} token - Token placeable.
+ * @returns {object | null} Core shape, or null when the token exposes none.
+ */
+function readCoreShape(token) {
+  const shape = token.shape ?? token.getShape?.();
+  return shape && typeof shape === "object" ? shape : null;
+}
+
+/**
+ * Read the vertices of a core polygon shape.
+ * @param {object} shape - Core shape.
+ * @returns {{x: number, y: number}[] | null} Polygon vertices, or null when the shape is not a polygon.
+ */
+function polygonPoints(shape) {
+  const raw = shape.points;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const points = [];
+  if (isRealNumber(raw[0])) {
+    for (let index = 0; index + 1 < raw.length; index += 2) {
+      points.push({ x: raw[index], y: raw[index + 1] });
+    }
+  } else {
+    for (const point of raw) {
+      if (isRealNumber(point?.x) && isRealNumber(point?.y)) points.push({ x: point.x, y: point.y });
+    }
+  }
+  return points.length >= 3 ? points : null;
+}
+
+/**
+ * Read the geometry of a core circle shape.
+ * @param {object} shape - Core shape.
+ * @returns {{x: number, y: number, radius: number} | null} Circle geometry, or null when the shape is not a circle.
+ */
+function circleGeometry(shape) {
+  if (!isRealNumber(shape.radius) || shape.radius <= 0) return null;
+  if (!isRealNumber(shape.x) || !isRealNumber(shape.y)) return null;
+  return { x: shape.x, y: shape.y, radius: shape.radius };
+}
+
+/**
+ * Read the geometry of a core ellipse shape.
+ * @param {object} shape - Core shape.
+ * @returns {{x: number, y: number, halfWidth: number, halfHeight: number} | null} Ellipse geometry, or null when the shape is not an ellipse.
+ */
+function ellipseGeometry(shape) {
+  const halfWidth = shape.halfWidth ?? shape.radiusX;
+  const halfHeight = shape.halfHeight ?? shape.radiusY;
+  if (!isRealNumber(halfWidth) || !isRealNumber(halfHeight) || halfWidth <= 0 || halfHeight <= 0) return null;
+  if (!isRealNumber(shape.x) || !isRealNumber(shape.y)) return null;
+  return { x: shape.x, y: shape.y, halfWidth, halfHeight };
+}
+
+/**
+ * Read the geometry of a core rectangle shape.
+ * @param {object} shape - Core shape.
+ * @returns {{x: number, y: number, width: number, height: number} | null} Rectangle geometry, or null when the shape is not a rectangle.
+ */
+function rectGeometry(shape) {
+  if (!isRealNumber(shape.width) || !isRealNumber(shape.height) || shape.width <= 0 || shape.height <= 0) return null;
+  if (!isRealNumber(shape.x) || !isRealNumber(shape.y)) return null;
+  return { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
+}
+
+/**
+ * Compute the bounding box of polygon vertices.
+ * @param {{x: number, y: number}[]} points - Polygon vertices.
+ * @returns {{minX: number, minY: number, maxX: number, maxY: number}}
+ */
+function polygonBounds(points) {
+  const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const point of points) {
+    bounds.minX = Math.min(bounds.minX, point.x);
+    bounds.minY = Math.min(bounds.minY, point.y);
+    bounds.maxX = Math.max(bounds.maxX, point.x);
+    bounds.maxY = Math.max(bounds.maxY, point.y);
+  }
+  return bounds;
+}
+
+/**
+ * Resolve the translation that moves a core shape into border-local coordinates.
+ * The border Graphics lives inside the GridLayer and is positioned at the token origin,
+ * so a shape expressed around the token center is shifted by half the token size.
+ * @param {TokenPlaceable} token - Token placeable.
+ * @param {{minX: number, minY: number, maxX: number, maxY: number}} bounds - Shape bounds in core coordinates.
+ * @returns {{dx: number, dy: number}}
+ */
+function shapeShift(token, bounds) {
+  const width = bounds.maxX - bounds.minX;
+  const height = bounds.maxY - bounds.minY;
+  const centeredX = Math.abs(bounds.minX + bounds.maxX) <= SHAPE_EPSILON && Math.abs(width - token.w) <= SHAPE_EPSILON;
+  const centeredY = Math.abs(bounds.minY + bounds.maxY) <= SHAPE_EPSILON && Math.abs(height - token.h) <= SHAPE_EPSILON;
+  return { dx: centeredX ? token.w / 2 : 0, dy: centeredY ? token.h / 2 : 0 };
+}
+
+/**
+ * Scale and offset one polygon vertex away from the token center.
+ * @param {{x: number, y: number}} point - Vertex in core coordinates.
+ * @param {{dx: number, dy: number}} shift - Translation into border-local coordinates.
+ * @param {{x: number, y: number}} center - Token center in border-local coordinates.
+ * @param {number} scale - Texture scale applied to the border.
+ * @param {number} offset - Outward offset in pixels.
+ * @returns {{x: number, y: number}}
+ */
+function growPoint(point, shift, center, scale, offset) {
+  const x = point.x + shift.dx;
+  const y = point.y + shift.dy;
+  const dx = x - center.x;
+  const dy = y - center.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance === 0) return { x, y };
+  const grow = scale + offset / distance;
+  return { x: center.x + dx * grow, y: center.y + dy * grow };
+}
+
+/**
+ * Build the border path that follows the shape computed by the core Token class.
+ * @param {TokenPlaceable} token - Token placeable.
+ * @param {{thickness: number, offset: number, scale: number}} geometry - Border thickness, offset and texture scale.
+ * @returns {object | null} Border shape descriptor, or null when the token exposes no supported shape.
+ */
+function buildCoreBorderShape(token, { thickness, offset, scale }) {
+  const shape = readCoreShape(token);
+  if (!shape) return null;
+  const center = { x: token.w / 2, y: token.h / 2 };
+
+  const points = polygonPoints(shape);
+  if (points) {
+    const shift = shapeShift(token, polygonBounds(points));
+    return { kind: "polygon", points: points.map((point) => growPoint(point, shift, center, scale, offset)) };
+  }
+
+  const circle = circleGeometry(shape);
+  if (circle) {
+    const shift = shapeShift(token, {
+      minX: circle.x - circle.radius,
+      minY: circle.y - circle.radius,
+      maxX: circle.x + circle.radius,
+      maxY: circle.y + circle.radius,
+    });
+    return {
+      kind: "circle",
+      x: circle.x + shift.dx,
+      y: circle.y + shift.dy,
+      radius: circle.radius * scale + thickness + offset,
+    };
+  }
+
+  const ellipse = ellipseGeometry(shape);
+  if (ellipse) {
+    const shift = shapeShift(token, {
+      minX: ellipse.x - ellipse.halfWidth,
+      minY: ellipse.y - ellipse.halfHeight,
+      maxX: ellipse.x + ellipse.halfWidth,
+      maxY: ellipse.y + ellipse.halfHeight,
+    });
+    return {
+      kind: "ellipse",
+      x: ellipse.x + shift.dx,
+      y: ellipse.y + shift.dy,
+      halfWidth: ellipse.halfWidth * scale + thickness + offset,
+      halfHeight: ellipse.halfHeight * scale + thickness + offset,
+    };
+  }
+
+  const rect = rectGeometry(shape);
+  if (rect) {
+    const shift = shapeShift(token, {
+      minX: rect.x,
+      minY: rect.y,
+      maxX: rect.x + rect.width,
+      maxY: rect.y + rect.height,
+    });
+    const width = rect.width * scale + 2 * offset;
+    const height = rect.height * scale + 2 * offset;
+    return {
+      kind: "rect",
+      x: rect.x + shift.dx + (rect.width - width) / 2,
+      y: rect.y + shift.dy + (rect.height - height) / 2,
+      width,
+      height,
+    };
+  }
+
+  return null;
+}
+
+/**
  * Build the path and inner stroke width for one token border.
  * The border Graphics lives inside the GridLayer, so every path is expressed
  * relative to the border position, which is the token origin.
@@ -157,6 +336,13 @@ function buildBorderShape(token, { thickness, offset, gridScale, scale }) {
       innerWidth,
     };
   }
+  const coreShape = buildCoreBorderShape(token, { thickness, offset, scale });
+  if (coreShape) {
+    return {
+      shape: coreShape,
+      innerWidth: coreShape.kind === "polygon" ? (thickness * gridScale) / 2 : innerWidth,
+    };
+  }
   const points = buildHexBorderPoints(token, { offset, scale });
   if (points) return { shape: { kind: "polygon", points }, innerWidth: (thickness * gridScale) / 2 };
   return {
@@ -168,13 +354,14 @@ function buildBorderShape(token, { thickness, offset, gridScale, scale }) {
 /**
  * Stroke one border layer using the PixiJS v8 graphics API.
  * @param {object} border - Graphics instance owned by the token.
- * @param {{kind: string, x?: number, y?: number, radius?: number, width?: number, height?: number, points?: number[]}} shape - Border path.
+ * @param {object} shape - Border path descriptor: circle, ellipse, polygon or rectangle.
  * @param {{width: number, color: number, alignment: number}} style - Stroke style.
  * @returns {void}
  */
 function strokeBorderShape(border, shape, style) {
   const stroke = { width: style.width, color: style.color, alignment: style.alignment, join: "round" };
   if (shape.kind === "circle") border.circle(shape.x, shape.y, shape.radius).stroke(stroke);
+  else if (shape.kind === "ellipse") border.ellipse(shape.x, shape.y, shape.halfWidth, shape.halfHeight).stroke(stroke);
   else if (shape.kind === "polygon") border.poly(shape.points).stroke(stroke);
   else border.roundRect(shape.x, shape.y, shape.width, shape.height, 3).stroke(stroke);
 }
@@ -183,14 +370,12 @@ function strokeBorderShape(border, shape, style) {
  * Select the disposition color used when the token is not highlighted.
  * @param {TokenPlaceable} token - Token placeable.
  * @param {Record<string, BorderControlGraphic>} overrides - Configured colors.
- * @param {BorderControlGraphic | null} custom - Color stored on the token flags.
  * @param {boolean} hoverActive - Whether the hover state is active.
  * @returns {BorderControlGraphic | undefined}
  */
-function selectDispositionGraphic(token, overrides, custom, hoverActive) {
+function selectDispositionGraphic(token, overrides, hoverActive) {
   if (token.controlled || (token.isOwner && !game.user?.isGM)) return overrides.CONTROLLED;
   if (!isBorderHighlighted(token, hoverActive)) return overrides.NEUTRAL;
-  if (custom) return custom;
 
   const dispositions = globalThis.CONST?.TOKEN_DISPOSITIONS ?? {};
   const disposition = Number.parseInt(String(token.document.disposition), 10);
@@ -501,6 +686,34 @@ export class BorderFrame {
   }
 
   /**
+   * Check whether this module draws the border of a token.
+   * @param {TokenPlaceable} token - Token placeable.
+   * @returns {boolean}
+   */
+  static isBorderActive(token) {
+    const removeBorders = String(readBorderSetting(BORDER_SETTING_KEYS.removeBorders) ?? "0");
+    if (removeBorders === "2") return false;
+    if (removeBorders === "1" && !token.isOwner) return false;
+    return !token.document?.getFlag?.(MODULE_ID, BORDER_FLAGS.DISABLE);
+  }
+
+  /**
+   * Select the border colors of a token from the current settings and token flags.
+   * @param {TokenPlaceable} token - Token placeable.
+   * @param {boolean} [hoverActive] - Whether the hover state is active. Defaults to the token hover state.
+   * @returns {BorderControlGraphic | undefined}
+   */
+  static selectBorderGraphic(token, hoverActive = Boolean(token?.hover)) {
+    const overrides = BorderFrame.retrieveListBorderControl(token);
+    const custom = overrides.CUSTOM_DISPOSITION_BY_FLAG ?? null;
+    if (custom) return custom;
+    if (readBorderSetting(BORDER_SETTING_KEYS.colorFrom) === "actor-folder-color") {
+      return isBorderHighlighted(token, hoverActive) ? overrides.ACTOR_FOLDER_COLOR : overrides.NEUTRAL;
+    }
+    return selectDispositionGraphic(token, overrides, hoverActive);
+  }
+
+  /**
    * Redraw the border of one token. Registered as an override of the core border refresh.
    * @returns {void}
    */
@@ -512,15 +725,10 @@ export class BorderFrame {
     token.border.clear();
     token.border.position.set(token.document.x, token.document.y);
     if (!token.visible) return;
+    if (!BorderFrame.isBorderActive(token)) return;
 
-    const borderColor = normalizeBorderColor(token._getBorderColor());
-    const graphic = BorderFrame.resolveGraphic(token, borderColor);
+    const graphic = BorderFrame.selectBorderGraphic(token);
     if (!graphic) return;
-
-    const removeBorders = String(readBorderSetting(BORDER_SETTING_KEYS.removeBorders) ?? "0");
-    if (removeBorders === "2") return;
-    if (removeBorders === "1" && !token.isOwner) return;
-    if (token.document.getFlag?.(MODULE_ID, BORDER_FLAGS.DISABLE)) return;
 
     const geometry = resolveBorderGeometry(token);
     const { shape, innerWidth } = buildBorderShape(token, geometry);
@@ -533,40 +741,18 @@ export class BorderFrame {
   }
 
   /**
-   * Select the graphic that matches the color returned by the core border lookup.
-   * @param {TokenPlaceable} token - Token placeable.
-   * @param {{hex: string, number: number}} borderColor - Normalized core border color.
-   * @returns {BorderControlGraphic | null}
-   */
-  static resolveGraphic(token, borderColor) {
-    const overrides = BorderFrame.retrieveListBorderControl(token);
-    if (overrides.CUSTOM_DISPOSITION_BY_FLAG) return overrides.CUSTOM_DISPOSITION_BY_FLAG;
-    return (
-      Object.values(overrides).find((entry) => entry.INT === borderColor.number || entry.INT_S === borderColor.hex) ??
-      null
-    );
-  }
-
-  /**
-   * Replace the core border color lookup. Registered as an override of the core color getter.
+   * Return the border color used by the core token rendering. Registered as a wrapper of the core color
+   * lookup, so the original lookup runs when this module does not draw the border.
+   * @param {(...args: unknown[]) => number} [wrapped] - Original core border color lookup supplied by the wrapper.
    * @returns {number} Hex color used to depict the border.
    */
-  static newBorderColor() {
+  static newBorderColor(wrapped) {
     const token = this;
-    const hoverActive = Boolean(token.hover);
     if (!BorderFrame.defaultColors) BorderFrame.onInit();
-
-    const overrides = BorderFrame.retrieveListBorderControl(token);
-    const custom = overrides.CUSTOM_DISPOSITION_BY_FLAG ?? null;
-    const colorFrom = readBorderSetting(BORDER_SETTING_KEYS.colorFrom);
-
-    let graphic;
-    if (colorFrom === "actor-folder-color") {
-      graphic = isBorderHighlighted(token, hoverActive) ? (custom ?? overrides.ACTOR_FOLDER_COLOR) : overrides.NEUTRAL;
-    } else {
-      graphic = selectDispositionGraphic(token, overrides, custom, hoverActive);
-    }
-    return graphic?.INT ?? dispositionColorNumber("NEUTRAL", FALLBACK_COLOR);
+    const original = () =>
+      typeof wrapped === "function" ? wrapped.call(token) : dispositionColorNumber("NEUTRAL", FALLBACK_COLOR);
+    if (!BorderFrame.isBorderActive(token)) return original();
+    return BorderFrame.selectBorderGraphic(token)?.INT ?? original();
   }
 
   /**

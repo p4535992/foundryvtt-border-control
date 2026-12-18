@@ -145,7 +145,7 @@ src/
     handlebars-helpers.js     Module-scoped Handlebars helper registry
     logger.js                 Module-scoped diagnostics
     types.js                  Shared JSDoc typedefs
-    wrappers.js               libWrapper registrations for the border overrides
+    wrappers.js               libWrapper registrations for the border refresh and color lookup
     models/
       border-control-graphic.js  BorderControlGraphic inner and outer colors
     socket/
@@ -276,9 +276,9 @@ This original adapter supports the documented socketlib instance methods. It add
 
 Reserve the `compat-` and `compat_` action prefixes for the adapter. A registered authorization policy must return `true` explicitly. Handlers receive a frozen sender context, and cleanup removes only registrations the instance owns. Use `onError` to handle recipient failures reported after a broadcast has started.
 
-### Optional libWrapper integration
+### libWrapper integration
 
-The integration wraps the two core token border methods while **Enable Border Control** is on: `Token.prototype._refreshBorder` and `Token.prototype._getBorderColor`. The module works without the lib-wrapper module through the bundled fallback.
+The integration wraps the two core token border methods while **Enable Border Control** is on: `Token.prototype._refreshBorder` as an `OVERRIDE` and `Token.prototype._getBorderColor` as a `WRAPPER`. The wrapper keeps the core color lookup in the chain when the module skips a border. The manifest recommends the lib-wrapper module, and the module still works without it through the bundled fallback.
 
 Features that need the full libWrapper API should declare it as a dependency. The included fallback supports basic wrapping and does not provide the full API or conflict management. Preserve the wrapped function's return value and its `this` binding.
 

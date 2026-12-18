@@ -200,6 +200,8 @@
  * @property {object} [layer] - Canvas layer that owns the token.
  * @property {TokenActorView} [actor] - Actor linked to the token.
  * @property {string} [cursor] - Cursor style applied to the token.
+ * @property {object} [shape] - Shape computed by the core Token class.
+ * @property {() => object} [getShape] - Core accessor for the token shape.
  * @property {() => number} _getBorderColor - Core border color lookup.
  * @property {() => void} refresh - Redraw the token.
  */
