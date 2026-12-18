@@ -35,6 +35,7 @@ function registerBorderHooks() {
   Hooks.on("renderTokenHUD", (app, html) => BorderFrame.addBorderToggle(app, html));
   Hooks.on("render", (app, element) => BORDER_RENDER_HANDLERS.get(app?.constructor?.name)?.(app, element));
   Hooks.on("createToken", (tokenDocument) => BorderFrame.onTokenCreated(tokenDocument));
+  Hooks.on("updateToken", (tokenDocument, changes) => BorderFrame.onTokenUpdated(tokenDocument, changes));
   Hooks.on("canvasPan", () => {
     if (readBorderSetting(BORDER_SETTING_KEYS.zoomScaling)) BorderFrame.refreshTokens();
   });

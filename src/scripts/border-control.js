@@ -33,6 +33,17 @@ const FALLBACK_COLOR = "#f1d836";
 /** Tolerance in pixels when comparing a core shape with the token box. */
 const SHAPE_EPSILON = 1;
 
+/** Default border opacity applied to a hidden token, matching the core hidden token alpha. */
+const HIDDEN_BORDER_ALPHA = 0.5;
+
+/**
+ * Stacking order used when the core keeps the border behind the other token children.
+ * The border Graphics is a child of the Token placeable, so the same order as the bars and the
+ * nameplate keeps it above the sibling border containers added at the start of the token children,
+ * such as the token-factions frame, and below the token bars and nameplate.
+ */
+const BORDER_STACK_Z_INDEX = 0;
+
 /**
  * Build a border description from two authored hex colors.
  * @param {unknown} innerHex - Inner border color.
@@ -69,6 +80,61 @@ function isBorderHighlighted(token, hoverActive) {
   if (hoverActive) return true;
   if (token.layer?.highlightObjects) return true;
   return Boolean(readBorderSetting(BORDER_SETTING_KEYS.permanentBorder));
+}
+
+/**
+ * Read the border opacity applied to a hidden token.
+ * @returns {number} Opacity between 0 and 1, falling back to the core hidden token alpha.
+ */
+function hiddenBorderAlpha() {
+  const value = Number(readBorderSetting(BORDER_SETTING_KEYS.hiddenTokenAlpha));
+  if (!Number.isFinite(value)) return HIDDEN_BORDER_ALPHA;
+  return Math.min(Math.max(value, 0), 1);
+}
+
+/**
+ * Check whether the token renders a core Dynamic Token Ring, which draws the border itself.
+ * @param {TokenPlaceable} token - Token placeable.
+ * @returns {boolean}
+ */
+function isDynamicRingActive(token) {
+  return Boolean(token?.hasDynamicRing);
+}
+
+/**
+ * Convert a numeric border color into a core Color instance.
+ * @param {unknown} value - Hex color number.
+ * @returns {object | null} Color instance, or null when the color or the core Color class is unavailable.
+ */
+function createRingColor(value) {
+  if (!isRealNumber(value)) return null;
+  const ColorClass = globalThis.foundry?.utils?.Color;
+  if (typeof ColorClass !== "function") return null;
+  return typeof ColorClass.from === "function" ? ColorClass.from(value) : new ColorClass(value);
+}
+
+/** Tokens whose ring color lookup was wrapped on the instance because the system class overrides the core hook. */
+const ringColorTokens = new WeakSet();
+
+/**
+ * Wrap the ring color lookup of one token instance, so the module color also reaches the Dynamic Token Ring
+ * of a system whose Token class overrides `getRingColors` without calling the core method, as dnd5e does.
+ * @param {TokenPlaceable} token - Token placeable with a Dynamic Token Ring.
+ * @returns {boolean} Whether this call added the wrapper.
+ */
+function wrapRingColors(token) {
+  if (ringColorTokens.has(token)) return false;
+  const original = token?.getRingColors;
+  if (typeof original !== "function") return false;
+  ringColorTokens.add(token);
+  token.getRingColors = function ringColorLookup() {
+    const colors = original.call(this) ?? {};
+    if (!BorderFrame.isBorderActive(this)) return colors;
+    const ring = createRingColor(BorderFrame.selectBorderGraphic(this)?.INT);
+    if (!ring) return colors;
+    return { ...colors, ring };
+  };
+  return true;
 }
 
 /**
@@ -214,7 +280,7 @@ function polygonBounds(points) {
 
 /**
  * Resolve the translation that moves a core shape into border-local coordinates.
- * The border Graphics lives inside the GridLayer and is positioned at the token origin,
+ * The border Graphics is a child of the Token placeable positioned at the token origin,
  * so a shape expressed around the token center is shifted by half the token size.
  * @param {TokenPlaceable} token - Token placeable.
  * @param {{minX: number, minY: number, maxX: number, maxY: number}} bounds - Shape bounds in core coordinates.
@@ -322,7 +388,7 @@ function buildCoreBorderShape(token, { thickness, offset, scale }) {
 
 /**
  * Build the path and inner stroke width for one token border.
- * The border Graphics lives inside the GridLayer, so every path is expressed
+ * The border Graphics is a child of the Token placeable, so every path is expressed
  * relative to the border position, which is the token origin.
  * @param {TokenPlaceable} token - Token placeable.
  * @param {{thickness: number, offset: number, gridScale: number, scale: number}} geometry - Resolved geometry.
@@ -352,7 +418,9 @@ function buildBorderShape(token, { thickness, offset, gridScale, scale }) {
 }
 
 /**
- * Stroke one border layer using the PixiJS v8 graphics API.
+ * Stroke one border layer using the PixiJS v7 graphics API shipped with Foundry 14.
+ * Foundry replaces `PIXI.Graphics` with the smooth graphics implementation, which keeps the
+ * `lineStyle` plus `draw*` methods and has no `stroke` shortcut.
  * @param {object} border - Graphics instance owned by the token.
  * @param {object} shape - Border path descriptor: circle, ellipse, polygon or rectangle.
  * @param {{width: number, color: number, alignment: number}} style - Stroke style.
@@ -360,10 +428,11 @@ function buildBorderShape(token, { thickness, offset, gridScale, scale }) {
  */
 function strokeBorderShape(border, shape, style) {
   const stroke = { width: style.width, color: style.color, alignment: style.alignment, join: "round" };
-  if (shape.kind === "circle") border.circle(shape.x, shape.y, shape.radius).stroke(stroke);
-  else if (shape.kind === "ellipse") border.ellipse(shape.x, shape.y, shape.halfWidth, shape.halfHeight).stroke(stroke);
-  else if (shape.kind === "polygon") border.poly(shape.points).stroke(stroke);
-  else border.roundRect(shape.x, shape.y, shape.width, shape.height, 3).stroke(stroke);
+  border.lineStyle(stroke);
+  if (shape.kind === "circle") border.drawCircle(shape.x, shape.y, shape.radius);
+  else if (shape.kind === "ellipse") border.drawEllipse(shape.x, shape.y, shape.halfWidth, shape.halfHeight);
+  else if (shape.kind === "polygon") border.drawPolygon(shape.points);
+  else border.drawRoundedRect(shape.x, shape.y, shape.width, shape.height, 3);
 }
 
 /**
@@ -496,7 +565,9 @@ export class BorderFrame {
     const tokenDocument = config?.document ?? config?.object?.document ?? config?.token;
     if (typeof tokenDocument?.getFlag !== "function") return;
 
-    const group = nav.dataset.group || "main";
+    // The tab navigation of an ApplicationV2 sheet carries no group on the nav element,
+    // so the group is read from the existing tab links; the tab switching toggles only that group.
+    const group = nav.dataset.group || nav.querySelector("a[data-tab][data-group]")?.dataset.group || "main";
     const link = document.createElement("a");
     link.className = "item";
     link.dataset.action = "tab";
@@ -504,6 +575,8 @@ export class BorderFrame {
     link.dataset.group = group;
     const icon = document.createElement("i");
     icon.className = "fa-solid fa-border-style";
+    // The core tab icons are inert, so a click on the icon still targets the tab link and opens the tab.
+    icon.setAttribute("inert", "");
     link.append(icon, document.createTextNode(` ${game.i18n.localize(translationKey("Labels.BorderControl"))}`));
     nav.append(link);
 
@@ -715,6 +788,7 @@ export class BorderFrame {
 
   /**
    * Redraw the border of one token. Registered as an override of the core border refresh.
+   * A hidden token keeps the border at the configured hidden token opacity so the border fades together with the token.
    * @returns {void}
    */
   static newBorder() {
@@ -723,9 +797,16 @@ export class BorderFrame {
     if (!BorderFrame.defaultColors) BorderFrame.onInit();
 
     token.border.clear();
-    token.border.position.set(token.document.x, token.document.y);
+    token.border.position.set(0, 0);
+    token.border.alpha = token.document?.hidden ? hiddenBorderAlpha() : 1;
+    BorderFrame.stackBorder(token);
     if (!token.visible) return;
     if (!BorderFrame.isBorderActive(token)) return;
+    // A Dynamic Token Ring draws the border itself and receives the module color through getRingColors().
+    if (isDynamicRingActive(token)) {
+      if (wrapRingColors(token)) token.ring?.configureVisuals?.();
+      return;
+    }
 
     const graphic = BorderFrame.selectBorderGraphic(token);
     if (!graphic) return;
@@ -738,6 +819,61 @@ export class BorderFrame {
       alignment: 0.75,
     });
     strokeBorderShape(token.border, shape, { width: innerWidth, color: graphic.INT, alignment: 1 });
+  }
+
+  /**
+   * Keep the border above the sibling border containers of the same token.
+   * The core keeps the border behind every other token child, so a module that draws its own frame
+   * inside the token, such as token-factions, covers the border. The hover highlight set by the core
+   * is preserved, because it already draws the border above every child. The border is also moved
+   * back before the token bars, because the highlight sort leaves it at the end of the children.
+   * @param {TokenPlaceable} token - Token placeable.
+   * @returns {void}
+   */
+  static stackBorder(token) {
+    const border = token?.border;
+    if (!border) return;
+    if (border.zIndex === Infinity) return;
+    border.zIndex = BORDER_STACK_Z_INDEX;
+    const children = token.children;
+    const anchor = token.bars ?? token.nameplate ?? null;
+    const borderIndex = children?.indexOf(border) ?? -1;
+    const anchorIndex = anchor ? children.indexOf(anchor) : -1;
+    if (borderIndex < 0 || anchorIndex < 0 || borderIndex < anchorIndex) return;
+    token.setChildIndex(border, anchorIndex);
+  }
+
+  /**
+   * Show the border of a token that is neither controlled nor hovered when the permanent border setting is active.
+   * The core hides the border unless the token is controlled or hovered, so the module shows it on every token
+   * as if it were hovered. The secret token rule, the hidden token opacity and the Dynamic Token Ring ownership
+   * of the border stay unchanged.
+   * @param {TokenPlaceable} token - Token placeable.
+   * @returns {void}
+   */
+  static applyPermanentBorder(token) {
+    const border = token?.border;
+    if (!border) return;
+    if (!readBorderSetting(BORDER_SETTING_KEYS.permanentBorder)) return;
+    if (token.document?.isSecret) return;
+    if (!BorderFrame.isBorderActive(token)) return;
+    if (isDynamicRingActive(token)) return;
+    border.visible = true;
+  }
+
+  /**
+   * Re-apply the border stacking and the permanent border visibility after the core state refresh,
+   * which resets the border z-index and hides the border of tokens that are not controlled or hovered.
+   * Registered as a wrapper of the core state refresh.
+   * @param {() => void} [wrapped] - Original core state refresh supplied by the wrapper.
+   * @returns {unknown} Result of the core state refresh.
+   */
+  static newBorderState(wrapped) {
+    const token = this;
+    const result = typeof wrapped === "function" ? wrapped.call(token) : undefined;
+    BorderFrame.applyPermanentBorder(token);
+    BorderFrame.stackBorder(token);
+    return result;
   }
 
   /**
@@ -756,7 +892,26 @@ export class BorderFrame {
   }
 
   /**
+   * Return the ring colors used by the core Dynamic Token Ring. Registered as a wrapper of the core ring
+   * color hook, so the other module overrides and the core defaults stay in the result.
+   * @param {() => object} [wrapped] - Original ring color lookup supplied by the wrapper.
+   * @returns {object} Ring colors merged over the original lookup.
+   */
+  static newRingColors(wrapped) {
+    const token = this;
+    const original = typeof wrapped === "function" ? wrapped.call(token) : {};
+    const colors = original && typeof original === "object" ? original : {};
+    if (!BorderFrame.isBorderActive(token)) return colors;
+    if (!isDynamicRingActive(token)) return colors;
+    const ring = createRingColor(BorderFrame.selectBorderGraphic(token)?.INT);
+    if (!ring) return colors;
+    return { ...colors, ring };
+  }
+
+  /**
    * Redraw every border after a setting change.
+   * The core state refresh is requested again, so a change of the permanent border setting also updates
+   * the visibility of the borders that are not controlled or hovered.
    * @returns {void}
    */
   static refreshTokens() {
@@ -764,6 +919,7 @@ export class BorderFrame {
       if (!token?.border) continue;
       try {
         BorderFrame.newBorder.call(token);
+        token.renderFlags?.set?.({ refreshState: true });
       } catch (error) {
         reportError("Redrawing the token borders", error, { notify: false });
       }
@@ -778,5 +934,22 @@ export class BorderFrame {
   static onTokenCreated(tokenDocument) {
     const token = globalThis.canvas?.tokens?.get?.(tokenDocument?.id);
     if (token && !token.isOwner) token.cursor = "default";
+  }
+
+  /**
+   * Redraw the border of a token whose hidden state changed, so the border opacity follows the token.
+   * @param {TokenDocumentView} tokenDocument - Updated token document.
+   * @param {object} [changes] - Differential update data.
+   * @returns {void}
+   */
+  static onTokenUpdated(tokenDocument, changes) {
+    if (!changes || !("hidden" in changes)) return;
+    const token = globalThis.canvas?.tokens?.get?.(tokenDocument?.id);
+    if (!token?.border) return;
+    try {
+      BorderFrame.newBorder.call(token);
+    } catch (error) {
+      reportError("Redrawing the token border", error, { notify: false });
+    }
   }
 }

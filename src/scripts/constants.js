@@ -92,6 +92,8 @@ export const BORDER_SETTING_KEYS = Object.freeze({
   actorFolderColorEx: "actorFolderColorEx",
   /** World outer color for the reserved custom disposition source. */
   customDispositionColorEx: "customDispositionColorEx",
+  /** Opacity of the border of a token hidden from the players. */
+  hiddenTokenAlpha: "hiddenTokenAlpha",
 });
 
 /** Settings keys that hold a hex color and receive a color picker in the settings window. */

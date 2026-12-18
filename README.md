@@ -28,11 +28,14 @@ The module replaces the core token border drawing and leaves the rest of the tok
 
 - **Disposition colors.** Controlled, friendly, neutral, hostile, party and secret tokens each use a configurable inner and outer color. The defaults follow the core disposition colors.
 - **Border shapes.** Follow the token shape computed by Foundry, so round, elliptical, hexagonal and rectangular tokens keep their own outline, or force a circle for every token.
+- **Dynamic Token Rings.** A token that uses the core Dynamic Token Ring keeps the ring as its border and receives the module inner color as the ring color.
+- **Hidden tokens.** A hidden token keeps its border at the configured hidden token opacity (50% by default) so the border fades together with the token; a token that is not visible to the user gets no border.
 - **Width, offset and scaling.** Set the border width, an external offset, grid-size scaling, texture-scale following, zoom scaling and a permanent border for every token.
 - **Per-token overrides.** The token configuration window gains a **Border Control** tab with a flag that disables the border and custom inner and outer colors with frame and base opacity.
 - **Token HUD toggle.** A GM can toggle the border of every controlled token from the HUD. A right click on the same button opens the custom color dialog.
 - **Color source.** Border colors follow either the token disposition or the actor folder color.
 - **libWrapper support.** The module uses [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) when it is active, which keeps other modules in the border color chain, and a bundled compatibility shim otherwise.
+- **Public API.** Macros and other modules read and write every module setting and the per-token border flags through `game.modules.get("border-control").api`.
 
 ## Requirements
 
@@ -54,24 +57,25 @@ For an offline installation, extract the release’s `module.zip` into `Data/mod
 
 Open **Configure Settings → Border Control** to configure the module. World settings change the borders for every client; the color settings are stored per client, so a player can keep a different palette.
 
-| Setting                           | Scope  | What it does                                                                                                           |
-| --------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Enable Border Control             | World  | Draws borders from the token disposition or the actor folder color. Requires a reload.                                 |
-| Remove borders                    | World  | **None** keeps every border, **Non owned** removes it from tokens the user does not own, **All** removes every border. |
-| Permanent border                  | World  | Keeps borders visible unless they are directly hidden. Controlled tokens get double-width borders.                     |
-| Override default border width     | World  | Stroke width in pixels. Defaults to the core border thickness.                                                         |
-| Grid scaling                      | World  | Scales the border width with the grid size, based on a 100 px grid.                                                    |
-| Border offset                     | World  | Moves the border away from the token edge, in pixels.                                                                  |
-| Circular borders                  | World  | Draws a circle instead of following the grid shape.                                                                    |
-| Zoom scaling                      | World  | Scales the border width with the canvas zoom.                                                                          |
-| Scale borders                     | World  | Scales the border with the token texture scale.                                                                        |
-| Border HUD element                | World  | Adds the border toggle to the token HUD.                                                                               |
-| HUD column                        | World  | Left or right HUD column that hosts the button.                                                                        |
-| HUD top or bottom                 | World  | Places the button at the top or the bottom of the column.                                                              |
-| Color: controlled … Color: secret | Client | Inner color for each disposition.                                                                                      |
-| Color: … external                 | Client | Outer color for each disposition.                                                                                      |
-| Color: actor folder external      | World  | Outer color used when the color source is the actor folder color.                                                      |
-| Generate token faction color from | World  | Uses a token’s disposition or an actor’s folder color.                                                                 |
+| Setting                           | Scope  | What it does                                                                                                                              |
+| --------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Enable Border Control             | World  | Draws borders from the token disposition or the actor folder color. Requires a reload.                                                    |
+| Remove borders                    | World  | **None** keeps every border, **Non owned** removes it from tokens the user does not own, **All** removes every border.                    |
+| Permanent border                  | World  | Shows every border as if the token were hovered; hidden tokens keep the hidden token opacity. Controlled tokens get double-width borders. |
+| Override default border width     | World  | Stroke width in pixels. Defaults to the core border thickness.                                                                            |
+| Grid scaling                      | World  | Scales the border width with the grid size, based on a 100 px grid.                                                                       |
+| Border offset                     | World  | Moves the border away from the token edge, in pixels.                                                                                     |
+| Circular borders                  | World  | Draws a circle instead of following the grid shape.                                                                                       |
+| Zoom scaling                      | World  | Scales the border width with the canvas zoom.                                                                                             |
+| Scale borders                     | World  | Scales the border with the token texture scale.                                                                                           |
+| Hidden token border opacity       | World  | Opacity of the border of a token hidden from the players, from 0 to 1. Defaults to 0.5.                                                   |
+| Border HUD element                | World  | Adds the border toggle to the token HUD.                                                                                                  |
+| HUD column                        | World  | Left or right HUD column that hosts the button.                                                                                           |
+| HUD top or bottom                 | World  | Places the button at the top or the bottom of the column.                                                                                 |
+| Color: controlled … Color: secret | Client | Inner color for each disposition.                                                                                                         |
+| Color: … external                 | Client | Outer color for each disposition.                                                                                                         |
+| Color: actor folder external      | World  | Outer color used when the color source is the actor folder color.                                                                         |
+| Generate token faction color from | World  | Uses a token’s disposition or an actor’s folder color.                                                                                    |
 
 The **Border Control** tab of the token configuration window stores per-token overrides: **Disable Border Control disposition**, the custom inner and outer colors, and the frame and base opacity of the custom color. The HUD button toggles the border of every controlled token, and a right click on it opens the custom color dialog.
 

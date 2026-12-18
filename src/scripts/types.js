@@ -19,6 +19,16 @@
  */
 
 /**
+ * Module settings read or written through the public API, keyed by setting key.
+ * @typedef {Record<string, unknown>} ModuleSettings
+ */
+
+/**
+ * Border flags stored on a token document, keyed by flag key.
+ * @typedef {Record<string, unknown>} TokenBorderFlags
+ */
+
+/**
  * Query payload at the transport boundary.
  * @typedef {{[key: string]: JsonValue} | JsonValue[]} JsonPayload
  */
@@ -170,6 +180,7 @@
  * @property {number} [width] - Token width in grid spaces.
  * @property {number} [height] - Token height in grid spaces.
  * @property {number} disposition - Disposition constant of the token.
+ * @property {boolean} [hidden] - Whether the token is hidden from the players.
  * @property {Record<string, Record<string, unknown>>} [flags] - Document flags, including the border flags.
  * @property {{scaleX?: number}} [texture] - Token texture configuration.
  * @property {(scope: string, key: string) => unknown} getFlag - Read a scoped flag.
@@ -202,6 +213,8 @@
  * @property {string} [cursor] - Cursor style applied to the token.
  * @property {object} [shape] - Shape computed by the core Token class.
  * @property {() => object} [getShape] - Core accessor for the token shape.
+ * @property {boolean} [hasDynamicRing] - Whether the token renders a core Dynamic Token Ring.
+ * @property {() => object} [getRingColors] - Core hook that overrides the ring colors of this token.
  * @property {() => number} _getBorderColor - Core border color lookup.
  * @property {() => void} refresh - Redraw the token.
  */

@@ -23,7 +23,7 @@ The runtime is JavaScript ES modules targeting Foundry VTT 14. Foundry loads the
 | `src/scripts/handlebars-helpers.js`            | Module-scoped template helper registration during init                                        |
 | `src/scripts/logger.js`                        | Module diagnostics and user-facing error reporting                                            |
 | `src/scripts/applications/module-settings.js`  | `ModuleSettingsApplication`                                                                   |
-| `src/scripts/wrappers.js`                      | libWrapper registrations for the border refresh and color lookup                              |
+| `src/scripts/wrappers.js`                      | libWrapper registrations for the border refresh, border color and ring color lookups          |
 | `src/scripts/lib/libwrapper-shim.js`           | Attributed, limited libWrapper fallback                                                       |
 | `src/lang/`                                    | Translation JSON authored under the `__MODULE_ID__` root                                      |
 | `src/templates/module-settings.hbs`            | Settings application template                                                                 |
@@ -61,21 +61,29 @@ await api.openSettings();
 
 Import `MODULE_ID` from the constants module when writing module source. In a browser console, substitute the literal id from your manifest. Integrations initialized before this module should look up the API from their `ready` hook or observe `MODULE_ID + ".ready"`.
 
-| API member         | Contract                                                                      |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `id`               | Module id                                                                     |
-| `title`            | Module title                                                                  |
-| `version`          | Installed package version, with the literal source constant as fallback       |
-| `ready`            | Whether initialization completed successfully                                 |
-| `status`           | `initializing`, `ready`, or `failed`                                          |
-| `error`            | Preserved initialization error, or `null`                                     |
-| `whenReady`        | Promise resolving to the API or rejecting with the initialization failure     |
-| `open()`           | Wait for readiness and render the settings application                        |
-| `openSettings()`   | Alias for `open()`                                                            |
-| `getStatus()`      | Read-only status snapshot                                                     |
-| `border`           | The `BorderFrame` class that draws the borders and holds the token controls   |
-| `refreshBorders()` | Redraw the border of every token on the canvas                                |
-| `socket`           | Canonical `ModuleSocket` service; present from init, inactive until readiness |
+| API member                    | Contract                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `id`                          | Module id                                                                     |
+| `title`                       | Module title                                                                  |
+| `version`                     | Installed package version, with the literal source constant as fallback       |
+| `ready`                       | Whether initialization completed successfully                                 |
+| `status`                      | `initializing`, `ready`, or `failed`                                          |
+| `error`                       | Preserved initialization error, or `null`                                     |
+| `whenReady`                   | Promise resolving to the API or rejecting with the initialization failure     |
+| `open()`                      | Wait for readiness and render the settings application                        |
+| `openSettings()`              | Alias for `open()`                                                            |
+| `getStatus()`                 | Read-only status snapshot                                                     |
+| `border`                      | The `BorderFrame` class that draws the borders and holds the token controls   |
+| `refreshBorders()`            | Redraw the border of every token on the canvas                                |
+| `getSettings()`               | Read every module setting keyed by setting key                                |
+| `getSetting(key)`             | Read one module setting; an unknown key throws                                |
+| `setSetting(key, value)`      | Wait for readiness, write one setting and return the stored value             |
+| `setSettings(values)`         | Validate every key, write the settings and return the stored values           |
+| `getTokenFlags(token)`        | Read the border flags stored on a token document                              |
+| `setTokenFlags(token, flags)` | Write border flags and redraw the token; `null` removes the flag              |
+| `socket`                      | Canonical `ModuleSocket` service; present from init, inactive until readiness |
+
+The setting keys are the ones registered by `registerBorderSettings()` and `registerSettings()`; `setSetting()` and `setSettings()` reject any other key before writing, and the registered change handlers redraw the borders. `setTokenFlags()` accepts a `Token` placeable or a `TokenDocument`, validates the flag keys against `BORDER_FLAGS`, and writes them with one document update.
 
 `getStatus()` returns `{ id, title, version, ready, status, socketActive, socketProvider }`. The provider is `"foundry"` while the service is active and `null` otherwise.
 
@@ -186,17 +194,21 @@ Use it as `{{my-module-uppercase label}}`. Regular Handlebars expressions escape
 
 ## Border rendering
 
-The module replaces the core token border drawing instead of adding a second frame. `BorderFrame.newBorder()` clears `token.border`, positions it at the token origin, selects the border colors directly from the settings and token flags, and strokes the outer and inner layers with the PixiJS v8 `Graphics` API. `BorderFrame.selectBorderGraphic()` performs that selection for both the drawing and the color lookup, so no color is recovered by comparing hex values. `BorderFrame.newBorderColor()` returns the inner color of the same selection.
+The module replaces the core token border drawing instead of adding a second frame. `BorderFrame.newBorder()` clears `token.border`, positions it at the token origin, selects the border colors directly from the settings and token flags, and strokes the outer and inner layers with the PixiJS v7 `Graphics` API shipped with Foundry 14 (`lineStyle` followed by `drawCircle`, `drawEllipse`, `drawPolygon` or `drawRoundedRect`; Foundry replaces `PIXI.Graphics` with the smooth graphics implementation, which has no `stroke()` shortcut). `BorderFrame.selectBorderGraphic()` performs that selection for both the drawing and the color lookup, so no color is recovered by comparing hex values. `BorderFrame.newBorderColor()` returns the inner color of the same selection.
 
 - Geometry comes from the settings: border width, grid scale, offset, zoom scaling, texture scale, circle borders, and permanent borders.
-- The border follows `token.shape`, which the core Token class computes for the current grid and token configuration, so ellipse and trapezoid tokens keep their own outline. Circle, ellipse, polygon and rectangle shapes are read from the core shape and expressed relative to the token origin because the border `Graphics` lives inside the GridLayer. A shape expressed around the token center is shifted by half the token size; confirm the coordinate space on the installed Foundry build.
+- **Permanent border** shows the border of every token as if it were hovered, because the core hides the border unless the token is controlled or hovered. `BorderFrame.applyPermanentBorder()` sets `border.visible` on the tokens the module draws, keeping the secret token rule, the hidden token opacity, the per-token disable flag and the Dynamic Token Ring ownership of the border. `BorderFrame.newBorderState()` applies it after the core state refresh, and `refreshTokens()` requests a state refresh so toggling the setting updates the visibility.
+- The border follows `token.shape`, which the core Token class computes for the current grid and token configuration, so ellipse and trapezoid tokens keep their own outline. Circle, ellipse, polygon and rectangle shapes are read from the core shape and expressed relative to the token origin because the border `Graphics` is a child of the Token placeable, which already carries the token position. A shape expressed around the token center is shifted by half the token size; confirm the coordinate space on the installed Foundry build.
+- The border is stacked above the sibling border containers of the same token. The core keeps `token.border` behind every other token child, so a module that draws its own frame inside the token, such as token-factions, would cover the border. `BorderFrame.stackBorder()` gives the border the same `zIndex` as the bars and the nameplate, which keeps it above the containers added at the start of the token children and below the bars and nameplate; the hover highlight (`zIndex` `Infinity`) set by the core is preserved. `BorderFrame.newBorderState()` re-applies the order, and the permanent border visibility, after `Token.prototype._refreshState`, which resets the border `zIndex` and hides the border of tokens that are not controlled or hovered.
 - When the token exposes no usable shape, a single-cell hexagonal token falls back to the polygon returned by `Grid.getShape()`, and every other token falls back to a rounded rectangle.
+- A token with a core Dynamic Token Ring (`token.hasDynamicRing`) keeps the ring as its border: `newBorder()` clears the border `Graphics` and stops, and `BorderFrame.newRingColors()` returns the module inner color as the ring color through the public `getRingColors()` hook. A system whose Token class overrides `getRingColors` without calling the core method, as dnd5e does, bypasses that wrapper, so `newBorder()` also wraps the lookup on the token instance once and re-runs `token.ring.configureVisuals()`; the ring background and every other ring color stay with the core and the other modules.
+- A hidden token keeps the border at the **Hidden token border opacity** setting (`hiddenTokenAlpha`, default `0.5`, matching the core hidden token alpha), so the border fades together with the token. The value is clamped to 0–1 and falls back to `0.5` when it is not a number. The `updateToken` hook runs `BorderFrame.onTokenUpdated()`, which redraws the border when the `hidden` state changes. A token that is not visible to the user gets no border.
 - `BorderFrame.isBorderActive()` decides whether the module draws the border: it applies the **Remove borders** setting and the per-token disable flag. The token configuration tab and the HUD toggle are added by `renderTokenConfig` and `renderTokenHUD`, and by a generic `render` listener that filters on the application class name. Both paths are idempotent, so a client that fires both hooks still gets one tab and one button.
 - `BorderFrame.refreshTokens()` redraws every placeable. It runs after a setting change and on `canvasPan` while zoom scaling is on.
 
 ## libWrapper integration
 
-`src/scripts/wrappers.js` registers two wrappers while **Enable Border Control** is on. `Token.prototype._refreshBorder` is an `OVERRIDE` that runs `BorderFrame.newBorder`, because the module replaces the core drawing entirely. `Token.prototype._getBorderColor` is a `WRAPPER` that runs `BorderFrame.newBorderColor`, which returns the module color and calls the wrapped core lookup when the module does not draw the border. Both receive the token as `this`, which matches the v14 no-argument signatures of the core methods. The manifest recommends the lib-wrapper module because a `WRAPPER` keeps other modules in the chain and reports conflicts to the GM.
+`src/scripts/wrappers.js` registers four wrappers while **Enable Border Control** is on. `Token.prototype._refreshBorder` is an `OVERRIDE` that runs `BorderFrame.newBorder`, because the module replaces the core drawing entirely. `Token.prototype._refreshState` is a `WRAPPER` that runs `BorderFrame.newBorderState`, which calls the core refresh and re-applies the border stacking order and the permanent border visibility. `Token.prototype._getBorderColor` is a `WRAPPER` that runs `BorderFrame.newBorderColor`, which returns the module color and calls the wrapped core lookup when the module does not draw the border. `Token.prototype.getRingColors` is a `WRAPPER` that runs `BorderFrame.newRingColors`, which adds the module inner color as the ring color of a Dynamic Token Ring and keeps every other ring color returned by the wrapped lookup. All four receive the token as `this`, which matches the v14 no-argument signatures of the core methods. The manifest recommends the lib-wrapper module because a `WRAPPER` keeps other modules in the chain and reports conflicts to the GM.
 
 The adapter selects `globalThis.libWrapper` when available. Its attributed fallback supports basic methods and getters/setters through explicit property paths, preserving the wrapped context and result. It does not promise complete libWrapper priorities, conflict handling, or unregistration. Features needing the full library should declare that dependency.
 
@@ -218,7 +230,11 @@ Use a licensed Foundry installation and a disposable world. Record the exact Fou
 6. Exercise `getStatus` against one user, the active GM, everyone, and others. Inspect each multi-user outcome. Check behavior with QUERY_USER allowed and denied, no active GM, a disconnected target, and a timeout.
 7. For any new mutating action, verify that unauthorized callers are rejected before changes occur, including a payload containing a false caller id. Test its actual feature-specific ownership policy.
 8. Rename a test copy through the three identity files, rebuild, and verify translated keys, style scoping, template paths, API identity, and query names. Test translation/style changes in watch and hot mode.
-9. If a feature adds a wrapper, test real libWrapper and each supported fallback scenario explicitly.
-10. If using `.compat`, check the same proxy through both public paths, result-returning `getStatus` calls, current-GM selection, and broadcasts with a GM and player. Confirm that awaiting a broadcast does not await any recipient, that failed recipients reach the error reporter, and that canonical caller authorization also applies to self-targets. Follow the migration guide's [runtime checklist](socketlib-migration.md#runtime-validation).
+9. Enable a Dynamic Token Ring on a test token and confirm that the ring replaces the module border and takes the module inner color, while a token without the ring keeps the drawn border. Check the ring color after hover, control and disposition changes, and confirm that the ring background is unchanged.
+10. Hide a token with the HUD eye control and confirm that the border fades to half opacity together with the token, then reappears at full opacity when the token is shown again. Confirm that a player client draws no border for the hidden token.
+11. Enable token-factions on the same world and confirm that the Border Control border covers the faction frame where the two overlap, that the token bars and nameplate stay above the border, and that hovering a token still brings the border above every child. Hover a token without controlling it and confirm that the core highlight raises the border above every child, then move the pointer away and confirm that the border returns below the bars and nameplate.
+12. Enable **Permanent border** and confirm that every token shows its border without being controlled or hovered, that a hidden token keeps the border at the hidden token opacity, and that disabling the setting hides the borders again. Confirm that a secret token, a token with the border disabled and a token with a Dynamic Token Ring keep their own border rules.
+13. If a feature adds a wrapper, test real libWrapper and each supported fallback scenario explicitly.
+14. If using `.compat`, check the same proxy through both public paths, result-returning `getStatus` calls, current-GM selection, and broadcasts with a GM and player. Confirm that awaiting a broadcast does not await any recipient, that failed recipients reach the error reporter, and that canonical caller authorization also applies to self-targets. Follow the migration guide's [runtime checklist](socketlib-migration.md#runtime-validation).
 
 Controlled Node tests do not establish real Foundry socket delivery, caller context, rendering, browser timeouts, multiplayer behavior, or runtime alias compatibility. Complete those checks on the installed package.

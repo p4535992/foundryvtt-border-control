@@ -145,7 +145,7 @@ src/
     handlebars-helpers.js     Module-scoped Handlebars helper registry
     logger.js                 Module-scoped diagnostics
     types.js                  Shared JSDoc typedefs
-    wrappers.js               libWrapper registrations for the border refresh and color lookup
+    wrappers.js               libWrapper registrations for the border refresh, border color and ring color lookups
     models/
       border-control-graphic.js  BorderControlGraphic inner and outer colors
     socket/
@@ -278,7 +278,7 @@ Reserve the `compat-` and `compat_` action prefixes for the adapter. A registere
 
 ### libWrapper integration
 
-The integration wraps the two core token border methods while **Enable Border Control** is on: `Token.prototype._refreshBorder` as an `OVERRIDE` and `Token.prototype._getBorderColor` as a `WRAPPER`. The wrapper keeps the core color lookup in the chain when the module skips a border. The manifest recommends the lib-wrapper module, and the module still works without it through the bundled fallback.
+The integration wraps the three core token border methods while **Enable Border Control** is on: `Token.prototype._refreshBorder` as an `OVERRIDE`, and `Token.prototype._getBorderColor` and `Token.prototype.getRingColors` as `WRAPPER`s. Each wrapper keeps the core lookup in the chain when the module skips a border, and the ring wrapper adds the module inner color to a Dynamic Token Ring. The manifest recommends the lib-wrapper module, and the module still works without it through the bundled fallback.
 
 Features that need the full libWrapper API should declare it as a dependency. The included fallback supports basic wrapping and does not provide the full API or conflict management. Preserve the wrapped function's return value and its `this` binding.
 

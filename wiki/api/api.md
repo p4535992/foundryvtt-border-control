@@ -36,6 +36,51 @@ Hooks.once("border-control.ready", (api) => {
 });
 ```
 
+## Settings
+
+After `await api.whenReady`, read and write every setting registered by the module. The keys are the Border Control settings (`borderControlEnabled`, `removeBorders`, `permanentBorder`, `borderWidth`, `borderGridScale`, `borderOffset`, `circleBorders`, `zoomScaling`, `scaleBorder`, `hiddenTokenAlpha`, `hudEnable`, `hudColumn`, `hudTopBottom`, `color-from`, the disposition colors and the external colors) and the client `debug` setting.
+
+```js
+const api = game.modules.get("border-control").api;
+await api.whenReady;
+console.log(api.getSettings());
+console.log(api.getSetting("hiddenTokenAlpha"));
+await api.setSetting("hiddenTokenAlpha", 0.25);
+await api.setSettings({ borderWidth: 6, permanentBorder: true });
+```
+
+- `getSettings()` returns every module setting keyed by setting key.
+- `getSetting(key)` returns one value. An unknown key throws a `TypeError`.
+- `setSetting(key, value)` waits for readiness, writes the setting and returns the stored value. The registered change handlers redraw the borders, so no extra refresh is needed. An unknown key throws a `TypeError` before writing.
+- `setSettings(values)` validates every key first, then writes them in order and returns the stored values. An unknown key writes nothing.
+
+World settings need a GM and are shared by every client; client settings apply to the calling user or browser. **Enable Border Control** requires a reload, as in the settings window.
+
+## Token flags
+
+The per-token overrides of the **Border Control** tab are stored as token flags. After readiness, read and write them through the API.
+
+```js
+const token = canvas.tokens.controlled[0];
+console.log(api.getTokenFlags(token));
+await api.setTokenFlags(token, { noBorder: true });
+await api.setTokenFlags(token, { borderCustomColorInt: "#ff0000", borderCustomColorExt: "#000000" });
+await api.setTokenFlags(token, { noBorder: null });
+```
+
+- `getTokenFlags(token)` returns the flags that are set, keyed by flag key. The argument is a `Token` placeable or a `TokenDocument`.
+- `setTokenFlags(token, flags)` writes the flags with one document update and redraws the token. A `null` value removes the flag. An unknown flag key throws a `TypeError` before the update.
+
+| Flag key                   | Type       | Effect                             |
+| -------------------------- | ---------- | ---------------------------------- |
+| `noBorder`                 | boolean    | Hides the border of this token.    |
+| `borderCustomColorInt`     | hex string | Custom inner color.                |
+| `borderCustomColorExt`     | hex string | Custom outer color.                |
+| `borderCustomFrameOpacity` | number     | Frame opacity of the custom color. |
+| `borderCustomBaseOpacity`  | number     | Base opacity of the custom color.  |
+
+`borderDrawFrame` is declared in `BORDER_FLAGS` for compatibility with the upstream module; the current renderer does not read it.
+
 ## Remote calls
 
 After `await api.whenReady`, use `api.socket` for named calls to other clients. The active service is also available at `game.modules.get(MODULE_ID).socket`. The built-in `getStatus` action returns the receiving client's status snapshot.
@@ -62,7 +107,7 @@ api.refreshBorders();
 console.log(api.border.dispositions);
 ```
 
-- `api.border` returns the `BorderFrame` class. Its static methods `newBorder()` and `newBorderColor()` are registered on `Token.prototype._refreshBorder` as an override and on `Token.prototype._getBorderColor` as a wrapper; call them with the token as `this`. `newBorderColor(wrapped)` calls `wrapped` when the module does not draw the border.
+- `api.border` returns the `BorderFrame` class. Its static methods `newBorder()`, `newBorderColor()` and `newRingColors()` are registered on `Token.prototype._refreshBorder` as an override, on `Token.prototype._getBorderColor` as a wrapper and on `Token.prototype.getRingColors` as a wrapper; call them with the token as `this`. `newBorderColor(wrapped)` calls `wrapped` when the module does not draw the border, and `newRingColors(wrapped)` adds the module inner color to the ring colors of a token with a Dynamic Token Ring while keeping every color returned by `wrapped`.
 - `api.border.isBorderActive(token)` reports whether the module draws the border of a token, and `api.border.selectBorderGraphic(token)` returns the `BorderControlGraphic` chosen from the settings and token flags.
 - `api.border.refreshTokens()` and `api.refreshBorders()` redraw the borders of every canvas token. Both are safe when no canvas is active.
 - `api.border.onInit()` reloads the disposition colors from the current settings. It runs during ready and is called again when a border is drawn before initialization finished.

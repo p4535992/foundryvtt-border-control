@@ -39,7 +39,7 @@
         },
         "PermanentBorder": {
           "Name": "Permanent border",
-          "Hint": "Permanently show token borders unless they are directly hidden. Controlled tokens receive double width borders."
+          "Hint": "Show every token border as if the token were hovered. Hidden tokens keep the hidden token opacity. Controlled tokens receive double width borders."
         },
         "BorderWidth": {
           "Name": "Override default border width",
@@ -64,6 +64,10 @@
         "ScaleBorder": {
           "Name": "Scale borders",
           "Hint": "Scale the token border with the token texture scale."
+        },
+        "HiddenTokenAlpha": {
+          "Name": "Hidden token border opacity",
+          "Hint": "Opacity of the border of a token hidden from the players, from 0 to 1. The default matches the core hidden token opacity."
         },
         "HudEnable": {
           "Name": "Border HUD element",

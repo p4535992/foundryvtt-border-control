@@ -20,6 +20,10 @@ The above copyright notice and this permission notice (including the next paragr
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## injectConfig tab-injection approach
+
+The Border Control tab injected into the token configuration window follows the tab-injection approach of [injectConfig](https://github.com/theripper93/injectConfig) by theripper93, distributed under the MIT License. The module reimplements that approach with the Foundry v14 ApplicationV2 DOM API and does not bundle the original library.
+
 ## Optional libWrapper module
 
 The separately installed libWrapper module uses the GNU Lesser General Public License, version 3. [libWrapper project](https://github.com/ruipin/fvtt-lib-wrapper) · [LGPLv3 license](https://github.com/ruipin/fvtt-lib-wrapper/blob/master/LICENSE)

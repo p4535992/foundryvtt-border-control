@@ -1,8 +1,8 @@
 # Verification
 
-## Version 14.1.0
+## Version 14.0.0
 
-Version 14.1.0 adds the ModuleApi readiness and settings contract, explicit identity constants, native Foundry 14 queries, and the opt-in SocketlibProxy. Development dependencies are pinned in package.json and resolved in the committed package-lock.json; use npm ci for reproducible installations.
+Version 14.0.0 is the first release of the module for Foundry VTT v14. It provides the ModuleApi readiness and settings contract, explicit identity constants, native Foundry 14 queries, and the opt-in SocketlibProxy. Development dependencies are pinned in package.json and resolved in the committed package-lock.json; use npm ci for reproducible installations.
 
 The validation gates for this release include:
 
@@ -22,11 +22,11 @@ The `SocketlibProxy` tests exercise cached access and shared readiness, registra
 
 These controlled tests validate the adapter contract without emulating all socketlib behavior or establishing real Foundry delivery. The native payload/options API and per-user result map remain separate from compatibility broadcasts. Use the [migration guide](socketlib-migration.md) when choosing the interface and interpreting its promises.
 
-## Version 14.0.0: historical baseline
+## Earlier releases
 
-The initial release was published on 2026-11-19 under the legacy tag `v14.0.0`, from commit `f1b35fb1f6bf8e0fc3de3ef062766b5f71565558`. Its tag and published assets remain the historical record. The first release was prepared with Node.js 24.22.3 and npm 11.9.0.
+Version 12.0.2, tagged on 2024-11-13, is the last release of the module for Foundry VTT v12. Its tag and published assets remain the historical record.
 
-The current API, identity, native-query, and compatibility-proxy checks above describe the 14.1.0 release scope; they do not retroactively verify those features in the original 14.0.0 artifact. Current publication uses unprefixed tags, beginning with `14.1.0`, and preserves the original prefixed tag.
+The API, identity, native-query, compatibility-proxy and border-rendering checks above describe the 14.0.0 release scope; they do not retroactively verify those features in the earlier v12 artifact. Publication for Foundry VTT v14 uses unprefixed tags, beginning with `14.0.0`.
 
 ## Build tools on Foundry 14.371
 
@@ -40,7 +40,9 @@ On 2026-12-02, the production build loaded in a licensed Foundry 14.371 world ru
 
 The player opened and closed the settings window, received the correct module status from the GM through the native socket and the positional adapter, and received successful results from both connected users in a native broadcast. The service rejected a GM-only action from the player and a query to an unknown user ID. The runtime socket alias matched the API service and both manifest serializers preserved the true socket flag. No uncaught browser errors were observed during these checks.
 
-Repeat the [runtime smoke tests](runtime.md) and [adapter checks](socketlib-migration.md#runtime-validation) after changing the template in a derived module. The runtime result above covers the named scenarios on build 14.371.
+On 2026-12-18 the border rendering was validated on the same Foundry 14.371 build with D&D5e 6.1.2 and separate GM and player browser sessions, using the local integration lab. The module drew a two-stroke polygon border that follows the token cell, positioned at the token origin, at full opacity for visible tokens and at the `hiddenTokenAlpha` opacity for a token hidden from the players; the player client drew no border for the hidden token. The public API round-tripped a setting, rejected an unknown setting key without writing, stored and removed the token flags, and the token HUD toggle switched the per-token `noBorder` flag. A token with the Dynamic Token Ring kept the ring as its border and received the module inner color through `getRingColors()`, which needed the per-instance lookup wrapper because dnd5e overrides the hook. With token-factions 14.0.0 enabled in the same world, the border `Graphics` was drawn after the token-factions container and before the token bars and nameplate, so the module border covers the faction frame where the two overlap. A real pointer hover over an uncontrolled token raised the border to `zIndex` `Infinity` as the last token child, and moving the pointer away returned it to the module stacking order below the bars and nameplate. With **Permanent border** enabled, the uncontrolled token and the hidden token showed their borders without being hovered (the hidden one at the `hiddenTokenAlpha` opacity), the controlled token received the double-width border, the Dynamic Token Ring kept its own border, and disabling the setting hid the idle borders again.
+
+Repeat the [runtime smoke tests](runtime.md) and [adapter checks](socketlib-migration.md#runtime-validation) after changing the template in a derived module. The runtime results above cover the named scenarios on build 14.371.
 
 ## Maintaining the verification record
 

@@ -442,6 +442,7 @@ const BORDER_SETTING_DEFAULTS = {
   [BORDER_SETTING_KEYS.circleBorders]: false,
   [BORDER_SETTING_KEYS.zoomScaling]: false,
   [BORDER_SETTING_KEYS.scaleBorder]: false,
+  [BORDER_SETTING_KEYS.hiddenTokenAlpha]: 0.5,
   [BORDER_SETTING_KEYS.colorFrom]: "token-disposition",
   [BORDER_SETTING_KEYS.controlledColor]: "#112233",
   [BORDER_SETTING_KEYS.controlledColorEx]: "#445566",
@@ -488,17 +489,18 @@ function withBorderEnvironment(t, overrides = {}) {
   return settings;
 }
 
-function createBorderToken({ shape, flags = {}, ...overrides } = {}) {
+function createBorderToken({ shape, flags = {}, hidden = false, ...overrides } = {}) {
   const calls = [];
   const border = {
+    zIndex: -1,
     position: { set: (x, y) => calls.push({ call: "position", args: [x, y] }) },
     clear: () => calls.push({ call: "clear" }),
-    stroke: (style) => {
-      calls.push({ call: "stroke", style });
+    lineStyle: (style) => {
+      calls.push({ call: "lineStyle", style });
       return border;
     },
   };
-  for (const name of ["circle", "ellipse", "poly", "roundRect"]) {
+  for (const name of ["drawCircle", "drawEllipse", "drawPolygon", "drawRoundedRect"]) {
     border[name] = (...args) => {
       calls.push({ call: name, args });
       return border;
@@ -513,6 +515,7 @@ function createBorderToken({ shape, flags = {}, ...overrides } = {}) {
       width: 1,
       height: 1,
       disposition: 0,
+      hidden,
       texture: { scaleX: 1, scaleY: 1 },
       getFlag: (scope, key) => (scope === MODULE_ID ? flags[key] : undefined),
     },
@@ -540,14 +543,14 @@ test("the border follows the core token shape without reading the core border co
   BorderFrame.newBorder.call(token);
 
   assert.deepEqual(
-    token.calls.filter((entry) => entry.call === "circle"),
+    token.calls.filter((entry) => entry.call === "drawCircle"),
     [
-      { call: "circle", args: [50, 50, 54] },
-      { call: "circle", args: [50, 50, 54] },
+      { call: "drawCircle", args: [50, 50, 54] },
+      { call: "drawCircle", args: [50, 50, 54] },
     ],
   );
   assert.deepEqual(
-    token.calls.filter((entry) => entry.call === "stroke").map((entry) => entry.style),
+    token.calls.filter((entry) => entry.call === "lineStyle").map((entry) => entry.style),
     [
       { width: 4, color: 0xc0c000, alignment: 0.75, join: "round" },
       { width: 2, color: 0xf1d836, alignment: 1, join: "round" },
@@ -561,16 +564,16 @@ test("the border converts ellipse, polygon, centered and rectangular core shapes
   const ellipseToken = createBorderToken({ shape: { x: 50, y: 50, halfWidth: 50, halfHeight: 30 } });
   BorderFrame.newBorder.call(ellipseToken);
   assert.deepEqual(
-    ellipseToken.calls.find((entry) => entry.call === "ellipse"),
-    { call: "ellipse", args: [50, 50, 54, 34] },
+    ellipseToken.calls.find((entry) => entry.call === "drawEllipse"),
+    { call: "drawEllipse", args: [50, 50, 54, 34] },
   );
 
   const polygonToken = createBorderToken({ shape: { points: [0, 0, 100, 0, 100, 100, 0, 100] } });
   BorderFrame.newBorder.call(polygonToken);
   assert.deepEqual(
-    polygonToken.calls.find((entry) => entry.call === "poly"),
+    polygonToken.calls.find((entry) => entry.call === "drawPolygon"),
     {
-      call: "poly",
+      call: "drawPolygon",
       args: [
         [
           { x: 0, y: 0 },
@@ -585,9 +588,9 @@ test("the border converts ellipse, polygon, centered and rectangular core shapes
   const centeredToken = createBorderToken({ shape: { x: 0, y: 0, radius: 50 } });
   BorderFrame.newBorder.call(centeredToken);
   assert.deepEqual(
-    centeredToken.calls.find((entry) => entry.call === "circle"),
+    centeredToken.calls.find((entry) => entry.call === "drawCircle"),
     {
-      call: "circle",
+      call: "drawCircle",
       args: [50, 50, 54],
     },
   );
@@ -595,9 +598,9 @@ test("the border converts ellipse, polygon, centered and rectangular core shapes
   const rectToken = createBorderToken({ shape: { x: 0, y: 0, width: 100, height: 100 } });
   BorderFrame.newBorder.call(rectToken);
   assert.deepEqual(
-    rectToken.calls.find((entry) => entry.call === "roundRect"),
+    rectToken.calls.find((entry) => entry.call === "drawRoundedRect"),
     {
-      call: "roundRect",
+      call: "drawRoundedRect",
       args: [0, 0, 100, 100, 3],
     },
   );
@@ -609,9 +612,9 @@ test("the border offset expands the core shape and the fallback keeps a rounded 
   const offsetToken = createBorderToken({ shape: { x: 0, y: 0, width: 100, height: 100 } });
   BorderFrame.newBorder.call(offsetToken);
   assert.deepEqual(
-    offsetToken.calls.find((entry) => entry.call === "roundRect"),
+    offsetToken.calls.find((entry) => entry.call === "drawRoundedRect"),
     {
-      call: "roundRect",
+      call: "drawRoundedRect",
       args: [-5, -5, 110, 110, 3],
     },
   );
@@ -619,9 +622,9 @@ test("the border offset expands the core shape and the fallback keeps a rounded 
   const fallbackToken = createBorderToken();
   BorderFrame.newBorder.call(fallbackToken);
   assert.deepEqual(
-    fallbackToken.calls.find((entry) => entry.call === "roundRect"),
+    fallbackToken.calls.find((entry) => entry.call === "drawRoundedRect"),
     {
-      call: "roundRect",
+      call: "drawRoundedRect",
       args: [0, 0, 100, 100, 3],
     },
   );
@@ -638,6 +641,364 @@ test("the border color wrapper returns the module color and delegates when the b
     0xabcdef,
   );
   assert.equal(BorderFrame.newBorderColor.call(createBorderToken(), undefined), 0xf1d836);
+});
+
+test("a hidden token keeps the border at half opacity", (t) => {
+  withBorderEnvironment(t);
+
+  const hiddenToken = createBorderToken({ hidden: true });
+  BorderFrame.newBorder.call(hiddenToken);
+  assert.equal(hiddenToken.border.alpha, 0.5);
+  assert.ok(hiddenToken.calls.some((entry) => entry.call === "lineStyle"));
+
+  const visibleToken = createBorderToken();
+  BorderFrame.newBorder.call(visibleToken);
+  assert.equal(visibleToken.border.alpha, 1);
+
+  const hiddenRingToken = createBorderToken({ hidden: true, hasDynamicRing: true });
+  BorderFrame.newBorder.call(hiddenRingToken);
+  assert.equal(hiddenRingToken.border.alpha, 0.5);
+  assert.deepEqual(hiddenRingToken.calls, [{ call: "clear" }, { call: "position", args: [0, 0] }]);
+});
+
+test("the hidden token border opacity follows the setting and stays within 0 and 1", (t) => {
+  const settings = withBorderEnvironment(t, { [BORDER_SETTING_KEYS.hiddenTokenAlpha]: 0.25 });
+  const faded = createBorderToken({ hidden: true });
+  BorderFrame.newBorder.call(faded);
+  assert.equal(faded.border.alpha, 0.25);
+
+  settings[BORDER_SETTING_KEYS.hiddenTokenAlpha] = 3;
+  const clampedHigh = createBorderToken({ hidden: true });
+  BorderFrame.newBorder.call(clampedHigh);
+  assert.equal(clampedHigh.border.alpha, 1);
+
+  settings[BORDER_SETTING_KEYS.hiddenTokenAlpha] = -1;
+  const clampedLow = createBorderToken({ hidden: true });
+  BorderFrame.newBorder.call(clampedLow);
+  assert.equal(clampedLow.border.alpha, 0);
+
+  settings[BORDER_SETTING_KEYS.hiddenTokenAlpha] = undefined;
+  const fallback = createBorderToken({ hidden: true });
+  BorderFrame.newBorder.call(fallback);
+  assert.equal(fallback.border.alpha, 0.5);
+
+  const visible = createBorderToken();
+  BorderFrame.newBorder.call(visible);
+  assert.equal(visible.border.alpha, 1);
+});
+
+test("the border is stacked above the sibling border containers and keeps the hover highlight", (t) => {
+  withBorderEnvironment(t);
+
+  const token = createBorderToken();
+  BorderFrame.newBorder.call(token);
+  assert.equal(token.border.zIndex, 0);
+
+  const hovered = createBorderToken();
+  hovered.border.zIndex = Infinity;
+  BorderFrame.newBorder.call(hovered);
+  assert.equal(hovered.border.zIndex, Infinity);
+
+  const refreshed = createBorderToken();
+  let calls = 0;
+  BorderFrame.newBorderState.call(refreshed, () => {
+    calls++;
+    refreshed.border.zIndex = -1;
+  });
+  assert.equal(calls, 1);
+  assert.equal(refreshed.border.zIndex, 0);
+
+  const highlighted = createBorderToken();
+  BorderFrame.newBorderState.call(highlighted, () => {
+    highlighted.border.zIndex = Infinity;
+  });
+  assert.equal(highlighted.border.zIndex, Infinity);
+
+  const sorted = createBorderToken();
+  const faction = { name: "token-factions" };
+  const bars = { name: "bars" };
+  const nameplate = { name: "nameplate" };
+  sorted.children = [faction, bars, nameplate, sorted.border];
+  sorted.bars = bars;
+  sorted.nameplate = nameplate;
+  sorted.setChildIndex = (child, index) => {
+    sorted.children.splice(sorted.children.indexOf(child), 1);
+    sorted.children.splice(index, 0, child);
+  };
+  BorderFrame.newBorderState.call(sorted, () => {
+    sorted.border.zIndex = -1;
+  });
+  assert.equal(sorted.border.zIndex, 0);
+  assert.deepEqual(sorted.children, [faction, sorted.border, bars, nameplate]);
+
+  BorderFrame.newBorderState.call(sorted, () => {
+    sorted.border.zIndex = -1;
+  });
+  assert.deepEqual(sorted.children, [faction, sorted.border, bars, nameplate]);
+
+  assert.doesNotThrow(() => BorderFrame.newBorderState.call({}, undefined));
+});
+
+test("the permanent border shows the border of every token as if it were hovered", (t) => {
+  const settings = withBorderEnvironment(t, { [BORDER_SETTING_KEYS.permanentBorder]: true });
+
+  const idle = createBorderToken();
+  idle.border.visible = false;
+  BorderFrame.newBorderState.call(idle, () => {
+    idle.border.visible = false;
+    idle.border.zIndex = -1;
+  });
+  assert.equal(idle.border.visible, true);
+  assert.equal(idle.border.zIndex, 0);
+
+  const hiddenToken = createBorderToken({ hidden: true });
+  BorderFrame.newBorder.call(hiddenToken);
+  BorderFrame.newBorderState.call(hiddenToken, () => {
+    hiddenToken.border.visible = false;
+  });
+  assert.equal(hiddenToken.border.visible, true);
+  assert.equal(hiddenToken.border.alpha, 0.5);
+
+  const secret = createBorderToken();
+  secret.document.isSecret = true;
+  secret.border.visible = false;
+  BorderFrame.newBorderState.call(secret, () => {
+    secret.border.visible = false;
+  });
+  assert.equal(secret.border.visible, false);
+
+  const disabled = createBorderToken({ flags: { [BORDER_FLAGS.DISABLE]: true } });
+  disabled.border.visible = false;
+  BorderFrame.newBorderState.call(disabled, () => {
+    disabled.border.visible = false;
+  });
+  assert.equal(disabled.border.visible, false);
+
+  const ringToken = createBorderToken({ hasDynamicRing: true });
+  ringToken.border.visible = false;
+  BorderFrame.newBorderState.call(ringToken, () => {
+    ringToken.border.visible = false;
+  });
+  assert.equal(ringToken.border.visible, false);
+
+  settings[BORDER_SETTING_KEYS.permanentBorder] = false;
+  const off = createBorderToken();
+  off.border.visible = false;
+  BorderFrame.newBorderState.call(off, () => {
+    off.border.visible = false;
+  });
+  assert.equal(off.border.visible, false);
+});
+
+test("a setting change redraws the borders and refreshes the token state", (t) => {
+  withBorderEnvironment(t);
+  const previousCanvas = globalThis.canvas;
+  const flags = [];
+  const token = createBorderToken();
+  token.renderFlags = { set: (value) => flags.push(value) };
+  globalThis.canvas = { tokens: { placeables: [token] } };
+  t.after(() => {
+    if (previousCanvas === undefined) delete globalThis.canvas;
+    else globalThis.canvas = previousCanvas;
+  });
+
+  BorderFrame.refreshTokens();
+
+  assert.ok(token.calls.some((entry) => entry.call === "clear"));
+  assert.deepEqual(flags, [{ refreshState: true }]);
+});
+
+test("the public API reads and writes every module setting", async (t) => {
+  const previousGame = globalThis.game;
+  const values = new Map([
+    [BORDER_SETTING_KEYS.borderWidth, 4],
+    [BORDER_SETTING_KEYS.hiddenTokenAlpha, 0.5],
+    ["debug", false],
+  ]);
+  const writes = [];
+  globalThis.game = {
+    settings: {
+      get(namespace, key) {
+        assert.equal(namespace, MODULE_ID);
+        return values.get(key);
+      },
+      async set(namespace, key, value) {
+        assert.equal(namespace, MODULE_ID);
+        writes.push([key, value]);
+        values.set(key, value);
+      },
+    },
+  };
+  t.after(() => {
+    if (previousGame === undefined) delete globalThis.game;
+    else globalThis.game = previousGame;
+  });
+
+  const { api, markReady } = createApiController();
+  const all = api.getSettings();
+  assert.equal(all[BORDER_SETTING_KEYS.borderWidth], 4);
+  assert.equal(all[BORDER_SETTING_KEYS.hiddenTokenAlpha], 0.5);
+  assert.equal(all.debug, false);
+  assert.equal(all[BORDER_SETTING_KEYS.hostileColor], undefined);
+  assert.equal(api.getSetting(BORDER_SETTING_KEYS.hiddenTokenAlpha), 0.5);
+  assert.throws(() => api.getSetting("missing"), /Unknown Border Control setting/u);
+  await assert.rejects(api.setSetting("missing", 1), /Unknown Border Control setting/u);
+  await assert.rejects(
+    api.setSettings({ [BORDER_SETTING_KEYS.borderWidth]: 9, missing: 1 }),
+    /Unknown Border Control setting/u,
+  );
+  await assert.rejects(api.setSettings(null), /must be an object/u);
+  assert.deepEqual(writes, []);
+
+  markReady();
+  assert.equal(await api.setSetting(BORDER_SETTING_KEYS.hiddenTokenAlpha, 0.25), 0.25);
+  assert.deepEqual(await api.setSettings({ [BORDER_SETTING_KEYS.borderWidth]: 6, debug: true }), {
+    [BORDER_SETTING_KEYS.borderWidth]: 6,
+    debug: true,
+  });
+  assert.deepEqual(writes, [
+    [BORDER_SETTING_KEYS.hiddenTokenAlpha, 0.25],
+    [BORDER_SETTING_KEYS.borderWidth, 6],
+    ["debug", true],
+  ]);
+  assert.equal(api.getSettings()[BORDER_SETTING_KEYS.borderWidth], 6);
+});
+
+test("the public API reads and writes the border flags of a token", async (t) => {
+  const previousCanvas = globalThis.canvas;
+  const flags = { [BORDER_FLAGS.DISABLE]: true };
+  const updates = [];
+  let refreshes = 0;
+  const tokenDocument = {
+    id: "token-1",
+    getFlag: (scope, key) => (scope === MODULE_ID ? flags[key] : undefined),
+    update: async (data) => {
+      updates.push(data);
+    },
+  };
+  const token = { document: tokenDocument, refresh: () => refreshes++ };
+  globalThis.canvas = { tokens: { get: (id) => (id === "token-1" ? token : undefined) } };
+  t.after(() => {
+    if (previousCanvas === undefined) delete globalThis.canvas;
+    else globalThis.canvas = previousCanvas;
+  });
+
+  const { api, markReady } = createApiController();
+  markReady();
+  assert.deepEqual(api.getTokenFlags(token), { [BORDER_FLAGS.DISABLE]: true });
+  assert.deepEqual(api.getTokenFlags(tokenDocument), { [BORDER_FLAGS.DISABLE]: true });
+  assert.throws(() => api.getTokenFlags(null), /must be a Token/u);
+
+  await api.setTokenFlags(token, {
+    [BORDER_FLAGS.CUSTOM_COLOR_INT]: "#112233",
+    [BORDER_FLAGS.DISABLE]: null,
+  });
+  assert.deepEqual(updates, [
+    {
+      [`flags.${MODULE_ID}.${BORDER_FLAGS.CUSTOM_COLOR_INT}`]: "#112233",
+      [`flags.${MODULE_ID}.-=${BORDER_FLAGS.DISABLE}`]: null,
+    },
+  ]);
+  assert.equal(refreshes, 1);
+
+  await assert.rejects(api.setTokenFlags(token, { missing: true }), /Unknown Border Control token flag/u);
+  await assert.rejects(api.setTokenFlags(token, null), /must be an object/u);
+  await api.setTokenFlags(tokenDocument, {});
+  assert.equal(updates.length, 1);
+});
+
+test("the updateToken hook redraws the border only when the hidden state changes", (t) => {
+  withBorderEnvironment(t);
+  const previousCanvas = globalThis.canvas;
+  const token = createBorderToken({ hidden: true });
+  globalThis.canvas = { tokens: { get: () => token } };
+  t.after(() => {
+    if (previousCanvas === undefined) delete globalThis.canvas;
+    else globalThis.canvas = previousCanvas;
+  });
+
+  BorderFrame.onTokenUpdated({ id: "token-1" }, { x: 5 });
+  assert.deepEqual(token.calls, []);
+
+  BorderFrame.onTokenUpdated({ id: "token-1" }, { hidden: true });
+  assert.equal(token.border.alpha, 0.5);
+  assert.ok(token.calls.some((entry) => entry.call === "lineStyle"));
+});
+
+test("a dynamic ring token skips the module border and receives the module ring color", (t) => {
+  withBorderEnvironment(t);
+  const previousFoundry = globalThis.foundry;
+  class Color {
+    constructor(value) {
+      this.value = value;
+    }
+
+    static from(value) {
+      return new Color(value);
+    }
+  }
+  globalThis.foundry = { ...(previousFoundry ?? {}), utils: { ...(previousFoundry?.utils ?? {}), Color } };
+  t.after(() => {
+    if (previousFoundry === undefined) delete globalThis.foundry;
+    else globalThis.foundry = previousFoundry;
+  });
+
+  const ringToken = createBorderToken({ hasDynamicRing: true });
+  BorderFrame.newBorder.call(ringToken);
+  assert.deepEqual(ringToken.calls, [{ call: "clear" }, { call: "position", args: [0, 0] }]);
+
+  const colors = BorderFrame.newRingColors.call(ringToken, () => ({ background: "core-background" }));
+  assert.equal(colors.background, "core-background");
+  assert.ok(colors.ring instanceof Color);
+  assert.equal(colors.ring.value, 0xf1d836);
+  assert.deepEqual(BorderFrame.newRingColors.call(ringToken, undefined), { ring: colors.ring });
+
+  const plainToken = createBorderToken();
+  assert.deepEqual(
+    BorderFrame.newRingColors.call(plainToken, () => ({ ring: "core-ring" })),
+    { ring: "core-ring" },
+  );
+  assert.deepEqual(
+    BorderFrame.newRingColors.call(
+      createBorderToken({ hasDynamicRing: true, flags: { [BORDER_FLAGS.DISABLE]: true } }),
+    ),
+    {},
+  );
+});
+
+test("a system ring color override still receives the module color", (t) => {
+  withBorderEnvironment(t);
+  const previousFoundry = globalThis.foundry;
+  class Color {
+    constructor(value) {
+      this.value = value;
+    }
+
+    static from(value) {
+      return new Color(value);
+    }
+  }
+  globalThis.foundry = { ...(previousFoundry ?? {}), utils: { ...(previousFoundry?.utils ?? {}), Color } };
+  t.after(() => {
+    if (previousFoundry === undefined) delete globalThis.foundry;
+    else globalThis.foundry = previousFoundry;
+  });
+
+  let configured = 0;
+  const token = createBorderToken({ hasDynamicRing: true });
+  token.ring = { configureVisuals: () => configured++ };
+  token.getRingColors = () => ({ background: "core-background" });
+
+  BorderFrame.newBorder.call(token);
+  assert.equal(configured, 1);
+  const colors = token.getRingColors();
+  assert.equal(colors.background, "core-background");
+  assert.ok(colors.ring instanceof Color);
+  assert.equal(colors.ring.value, 0xf1d836);
+
+  BorderFrame.newBorder.call(token);
+  assert.equal(configured, 1);
+  assert.ok(token.getRingColors().ring instanceof Color);
 });
 
 test("the fallback wrapper keeps the core border color in the chain", (t) => {

@@ -43,6 +43,23 @@ function borderWidthField() {
 }
 
 /**
+ * Create the numeric field used for the hidden token border opacity setting.
+ * @returns {typeof Number | object}
+ */
+function hiddenOpacityField() {
+  const NumberField = globalThis.foundry?.data?.fields?.NumberField;
+  if (typeof NumberField !== "function") return Number;
+  return new NumberField({
+    required: true,
+    initial: 0.5,
+    nullable: false,
+    min: 0,
+    max: 1,
+    step: 0.05,
+  });
+}
+
+/**
  * Register one Border Control setting.
  * @param {string} key - Setting key.
  * @param {object} definition - Setting definition.
@@ -193,6 +210,12 @@ export function registerBorderSettings() {
     scope: "world",
     type: Boolean,
     default: false,
+    onChange: refresh,
+  });
+  register(BORDER_SETTING_KEYS.hiddenTokenAlpha, {
+    label: "HiddenTokenAlpha",
+    scope: "world",
+    type: hiddenOpacityField(),
     onChange: refresh,
   });
   register(BORDER_SETTING_KEYS.hudEnable, {
