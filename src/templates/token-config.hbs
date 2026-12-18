@@ -1,0 +1,42 @@
+<div class="border-frame token-config">
+    <div class="form-group">
+        <label>{{ labels.disable }}</label>
+        <input
+            type="checkbox"
+            name="{{ flagPrefix }}.{{ flags.disable }}"
+            data-dtype="Boolean"
+            {{checked
+            values.disable}}
+        />
+    </div>
+    <div class="form-group">
+        <label>{{ labels.customColorInt }}</label>
+        <input type="color" name="{{ flagPrefix }}.{{ flags.customColorInt }}" value="{{ values.customColorInt }}" />
+    </div>
+    <div class="form-group">
+        <label>{{ labels.customColorExt }}</label>
+        <input type="color" name="{{ flagPrefix }}.{{ flags.customColorExt }}" value="{{ values.customColorExt }}" />
+    </div>
+    <div class="form-group">
+        <label>{{ labels.customFrameOpacity }}</label>
+        <input
+            type="number"
+            name="{{ flagPrefix }}.{{ flags.customFrameOpacity }}"
+            min="0"
+            max="1"
+            step="0.1"
+            value="{{ values.customFrameOpacity }}"
+        />
+    </div>
+    <div class="form-group">
+        <label>{{ labels.customBaseOpacity }}</label>
+        <input
+            type="number"
+            name="{{ flagPrefix }}.{{ flags.customBaseOpacity }}"
+            min="0"
+            max="1"
+            step="0.1"
+            value="{{ values.customBaseOpacity }}"
+        />
+    </div>
+</div>

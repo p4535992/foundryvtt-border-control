@@ -1,0 +1,165 @@
+{
+  "__MODULE_ID__": {
+    "Labels": {
+      "BorderControl": "Border Control",
+      "DisableBorder": "Disable Border Control disposition",
+      "CustomColorInt": "Custom color token (INT)",
+      "CustomColorExt": "Custom color token (EXT)",
+      "CustomFrameOpacity": "Custom color token frame opacity",
+      "CustomBaseOpacity": "Custom color token base opacity",
+      "ToggleBorder": "Toggle Border Control",
+      "ChooseCustomColor": "Choose the border control color",
+      "ApplyCustomColor": "Apply custom color",
+      "DoNothing": "Do nothing"
+    },
+    "Settings": {
+      "ReportIssue": "Report an issue",
+      "Debug": {
+        "Name": "Enable debug logging",
+        "Hint": "Write additional module messages to this browser's console. Foundry's global hook debugging is unchanged."
+      },
+      "Reset": {
+        "Name": "Restore defaults",
+        "Label": "Reset settings to default",
+        "Confirm": "Reset settings",
+        "Cancel": "Cancel",
+        "Prompt": "Restore this module’s visible settings to their defaults? World settings affect everyone. Personal settings apply to your user or browser. Save other pending edits before continuing."
+      },
+      "Border": {
+        "Enabled": {
+          "Name": "Enable Border Control",
+          "Hint": "Generate token borders based on token disposition or actor folder color. A reload is required after a change."
+        },
+        "RemoveBorders": {
+          "Name": "Remove borders",
+          "Hint": "Remove the border from specific tokens.",
+          "None": "None",
+          "NonOwned": "Non owned",
+          "All": "All"
+        },
+        "PermanentBorder": {
+          "Name": "Permanent border",
+          "Hint": "Permanently show token borders unless they are directly hidden. Controlled tokens receive double width borders."
+        },
+        "BorderWidth": {
+          "Name": "Override default border width",
+          "Hint": "The default value for the border width."
+        },
+        "BorderGridScale": {
+          "Name": "Grid scaling",
+          "Hint": "Scale the border width to the grid size, based on a 100px grid."
+        },
+        "BorderOffset": {
+          "Name": "Border offset",
+          "Hint": "Customize the border offset in pixels."
+        },
+        "CircleBorders": {
+          "Name": "Circular borders",
+          "Hint": "Draw borders as a circle instead of following the grid shape."
+        },
+        "ZoomScaling": {
+          "Name": "Zoom scaling",
+          "Hint": "Scale the border width with the canvas zoom."
+        },
+        "ScaleBorder": {
+          "Name": "Scale borders",
+          "Hint": "Scale the token border with the token texture scale."
+        },
+        "HudEnable": {
+          "Name": "Border HUD element",
+          "Hint": "Add a token HUD element to enable or disable borders."
+        },
+        "HudColumn": {
+          "Name": "HUD column",
+          "Hint": "Which HUD column hosts the button.",
+          "Left": "Left",
+          "Right": "Right"
+        },
+        "HudTopBottom": {
+          "Name": "HUD top or bottom",
+          "Hint": "Where to place the button inside the column.",
+          "Top": "Top",
+          "Bottom": "Bottom"
+        },
+        "ControlledColor": {
+          "Name": "Color: controlled",
+          "Hint": "Inner border color for controlled tokens."
+        },
+        "ControlledColorEx": {
+          "Name": "Color: controlled external",
+          "Hint": "Outer border color for controlled tokens."
+        },
+        "HostileColor": {
+          "Name": "Color: hostile",
+          "Hint": "Inner border color for hostile tokens."
+        },
+        "HostileColorEx": {
+          "Name": "Color: hostile external",
+          "Hint": "Outer border color for hostile tokens."
+        },
+        "FriendlyColor": {
+          "Name": "Color: friendly",
+          "Hint": "Inner border color for friendly tokens."
+        },
+        "FriendlyColorEx": {
+          "Name": "Color: friendly external",
+          "Hint": "Outer border color for friendly tokens."
+        },
+        "NeutralColor": {
+          "Name": "Color: neutral",
+          "Hint": "Inner border color for neutral tokens."
+        },
+        "NeutralColorEx": {
+          "Name": "Color: neutral external",
+          "Hint": "Outer border color for neutral tokens."
+        },
+        "PartyColor": {
+          "Name": "Color: party",
+          "Hint": "Inner border color for party tokens."
+        },
+        "PartyColorEx": {
+          "Name": "Color: party external",
+          "Hint": "Outer border color for party tokens."
+        },
+        "SecretColor": {
+          "Name": "Color: secret",
+          "Hint": "Inner border color for secret tokens."
+        },
+        "SecretColorEx": {
+          "Name": "Color: secret external",
+          "Hint": "Outer border color for secret tokens."
+        },
+        "ActorFolderColorEx": {
+          "Name": "Color: actor folder external",
+          "Hint": "Outer border color used with the actor folder color source."
+        },
+        "CustomDispositionColorEx": {
+          "Name": "Color: custom disposition external",
+          "Hint": "Outer border color reserved for a custom disposition color source."
+        },
+        "ColorFrom": {
+          "Name": "Generate token faction color from",
+          "Hint": "Choose the source of the border color.",
+          "TokenDisposition": "Default: a token's disposition",
+          "ActorFolderColor": "An actor's folder color"
+        }
+      }
+    },
+    "Application": {
+      "Title": "Module settings",
+      "Description": "Manage this module's diagnostics for your current client.",
+      "DebugLabel": "Debug logging",
+      "Enabled": "Enabled",
+      "Disabled": "Disabled",
+      "EnableDebug": "Enable debug logging",
+      "DisableDebug": "Disable debug logging",
+      "Note": "Saved for this client."
+    },
+    "Warnings": {
+      "LibWrapperFallback": "This module is using its basic libWrapper fallback. Enable the libWrapper module to improve compatibility with other modules."
+    },
+    "Errors": {
+      "Operation": "{operation} failed. See the browser console for details."
+    }
+  }
+}

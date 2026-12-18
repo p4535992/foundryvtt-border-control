@@ -1,158 +1,108 @@
-### Border Control (Control your tokens borders)
+# Border Control
 
 ![Latest Release Download Count](https://img.shields.io/github/downloads/p4535992/foundryvtt-border-control/latest/module.zip?color=2b82fc&label=DOWNLOADS&style=for-the-badge)
-
-[![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2FBorder-Control&colorB=006400&style=for-the-badge)](https://forge-vtt.com/bazaar#package=Border-Control)
-
-![Foundry Core Compatible Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-border-control%2Fmaster%2Fsrc%2Fmodule.json&label=Foundry%20Version&query=$.compatibility.verified&colorB=orange&style=for-the-badge)
-
-![Latest Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-border-control%2Fmaster%2Fsrc%2Fmodule.json&label=Latest%20Release&prefix=v&query=$.version&colorB=red&style=for-the-badge)
-
-[![Foundry Hub Endorsements](https://img.shields.io/endpoint?logoColor=white&url=https%3A%2F%2Fwww.foundryvtt-hub.com%2Fwp-json%2Fhubapi%2Fv1%2Fpackage%2FBorder-Control%2Fshield%2Fendorsements&style=for-the-badge)](https://www.foundryvtt-hub.com/package/Border-Control/)
-
+[![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fborder-control&colorB=006400&style=for-the-badge)](https://forge-vtt.com/bazaar#package=border-control)
+![Foundry Core Compatible Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-border-control%2Fmain%2Fsrc%2Fmodule.json&label=Foundry%20Version&query=$.compatibility.verified&colorB=orange&style=for-the-badge)
+![Latest Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-border-control%2Fmain%2Fsrc%2Fmodule.json&label=Latest%20Release&prefix=v&query=$.version&colorB=red&style=for-the-badge)
+[![Foundry Hub Endorsements](https://img.shields.io/endpoint?logoColor=white&url=https%3A%2F%2Fwww.foundryvtt-hub.com%2Fwp-json%2Fhubapi%2Fv1%2Fpackage%2Fborder-control%2Fshield%2Fendorsements&style=for-the-badge)](https://www.foundryvtt-hub.com/package/border-control/)
 ![GitHub all releases](https://img.shields.io/github/downloads/p4535992/foundryvtt-border-control/total?style=for-the-badge)
 
-[![Translation status](https://weblate.foundryvtt-hub.com/widgets/Border-Control/-/287x66-black.png)](https://weblate.foundryvtt-hub.com/engage/Border-Control/)
+[![JavaScript](https://img.shields.io/badge/source-JavaScript-f7df1e)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Vite](https://img.shields.io/badge/build-Vite-646cff)](https://vite.dev/guide/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-### If you want to buy me a coffee [![alt-text](https://img.shields.io/badge/-Patreon-%23ff424d?style=for-the-badge)](https://www.patreon.com/p4535992)
+<!--
+Maintainers and AI assistants, keep this README focused on using the module.
+Follow wiki/development.md#readme-guidelines for all projects based on this template.
+-->
 
+## Summary
 
-Can prevent borders from showing on player clients for non-owned tokens; no longer hide your mimics behind tiles!
+Border Control redraws the border of every token on the canvas so a table can tell tokens apart at a glance. Each disposition gets its own inner and outer color, borders can be circular or follow the grid cell, and the token HUD switches the border of the selected tokens on and off without editing the scene.
 
-Increased accessability for those with visibility impairments
+The module replaces the core token border drawing and leaves the rest of the token rendering untouched. It works on square and hexagonal grids and needs no system-specific code.
 
-External border offset changeable.
+[Browse the guides](wiki/README.md) · [Explore the API](wiki/api/api.md) · [Read the changelog](CHANGELOG.md)
 
-A border may be toggled off by using the Token HUD element here
+## Features
 
-![BorderHUD](/wiki/images/Border_Control_HUD.PNG?raw=true)
+- **Disposition colors.** Controlled, friendly, neutral, hostile, party and secret tokens each use a configurable inner and outer color. The defaults follow the core disposition colors.
+- **Border shapes.** Use the default rounded rectangle, a circle for round tokens, or the real grid cell polygon on hexagonal grids.
+- **Width, offset and scaling.** Set the border width, an external offset, grid-size scaling, texture-scale following, zoom scaling and a permanent border for every token.
+- **Per-token overrides.** The token configuration window gains a **Border Control** tab with a flag that disables the border and custom inner and outer colors with frame and base opacity.
+- **Token HUD toggle.** A GM can toggle the border of every controlled token from the HUD. A right click on the same button opens the custom color dialog.
+- **Color source.** Border colors follow either the token disposition or the actor folder color.
+- **Optional libWrapper support.** The module uses [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) when it is active and a bundled compatibility shim otherwise.
 
-HUD Bars can be set to show as semi-transparant when only visible to the
+## Requirements
 
-### [DEPRECATED] Feature: Token Bars customization
-
-THIS FEATURE IS DEPRECATED AND REMOVED IN FAVOR OF OTHER MODULES LIKE [Arbron's Improved HP Bar](https://github.com/arbron/fvtt-hp-bar) and [FoundryVTT Bar Brawl](https://gitlab.com/woodentavern/foundryvtt-bar-brawl)
-
-Color gradient reads actor HP and returns a color between the two provided colors.
-
-Temp HP gradient moves up from the "full hp" color towards a defined color, maxing out at 1/2 hpMax.
-
-### [DEPRECATED] Feature: Nameplates customization 
-
-THIS FEATURE IS DEPRECATED AND REMOVED IN FAVOR OF OTHER MODULES LIKE [Token Variant Art](https://github.com/Aedif/TokenVariants) and [Custom Nameplates](https://github.com/earlSt1/vtt-custom-nameplates)
-
-Nameplates are now customizable, change the size, vertical offset and font. You can also make then circular, to fit with POG style tokens
-Available fonts are: Arial, Arial Black, Comic Sans MS, Courier New, Georgia, Helvetica, Impact, Tahoma, Times New Roman and Verdana.
-
-### [DEPRECATED] Feature: Target customization 
-
-THIS FEATURE IS DEPRECATED AND REMOVED IN FAVOR OF OTHER MODULES LIKE [Smart Target](https://github.com/theripper93/Smart-Target)
-
-Player side configuration of the tokens borders, color and scale. Target HUD color and size can be altered, target HUD can also be rendered inside the token border.
+- Foundry Virtual Tabletop **14** (verified on version 14).
+- No system dependency. [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) is recommended, not required.
 
 ## Installation
 
-It's always easiest to install modules from the in game add-on browser.
+Use Foundry’s add-on browser when the module is listed there. You can also install it manually.
 
-To install this module manually:
-1.  Inside the Foundry "Configuration and Setup" screen, click "Add-on Modules"
-2.  Click "Install Module"
-3.  In the "Manifest URL" field, paste the following url:
-`https://raw.githubusercontent.com/p4535992/foundryvtt-border-control/master/src/module.json`
-4.  Click 'Install' and wait for installation to complete
-5.  Don't forget to enable the module in game using the "Manage Module" button
+1. Copy the manifest URL `https://raw.githubusercontent.com/p4535992/foundryvtt-border-control/main/src/module.json`. For a specific release, use the link to its `module.json` asset.
+2. Open **Setup → Add-on Modules → Install Module** in Foundry.
+3. Paste the link into **Manifest URL** and select **Install**.
+4. Open your world and enable the module under **Manage Modules**.
 
-### libWrapper
+For an offline installation, extract the release’s `module.zip` into `Data/modules/` and enable the module in your world.
 
-This module uses the [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) library for wrapping core methods. It is a hard dependency and it is recommended for the best experience and compatibility with other modules.
+## Usage
 
-## Known issue
+Open **Configure Settings → Border Control** to configure the module. World settings change the borders for every client; the color settings are stored per client, so a player can keep a different palette.
 
-# API
+| Setting                           | Scope  | What it does                                                                                                           |
+| --------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Enable Border Control             | World  | Draws borders from the token disposition or the actor folder color. Requires a reload.                                 |
+| Remove borders                    | World  | **None** keeps every border, **Non owned** removes it from tokens the user does not own, **All** removes every border. |
+| Permanent border                  | World  | Keeps borders visible unless they are directly hidden. Controlled tokens get double-width borders.                     |
+| Override default border width     | World  | Stroke width in pixels. Defaults to the core border thickness.                                                         |
+| Grid scaling                      | World  | Scales the border width with the grid size, based on a 100 px grid.                                                    |
+| Border offset                     | World  | Moves the border away from the token edge, in pixels.                                                                  |
+| Circular borders                  | World  | Draws a circle instead of following the grid shape.                                                                    |
+| Zoom scaling                      | World  | Scales the border width with the canvas zoom.                                                                          |
+| Scale borders                     | World  | Scales the border with the token texture scale.                                                                        |
+| Border HUD element                | World  | Adds the border toggle to the token HUD.                                                                               |
+| HUD column                        | World  | Left or right HUD column that hosts the button.                                                                        |
+| HUD top or bottom                 | World  | Places the button at the top or the bottom of the column.                                                              |
+| Color: controlled … Color: secret | Client | Inner color for each disposition.                                                                                      |
+| Color: … external                 | Client | Outer color for each disposition.                                                                                      |
+| Color: actor folder external      | World  | Outer color used when the color source is the actor folder color.                                                      |
+| Generate token faction color from | World  | Uses a token’s disposition or an actor’s folder color.                                                                 |
 
-TODO
+The **Border Control** tab of the token configuration window stores per-token overrides: **Disable Border Control disposition**, the custom inner and outer colors, and the frame and base opacity of the custom color. The HUD button toggles the border of every controlled token, and a right click on it opens the custom color dialog.
 
-# Build
-
-## Install all packages
-
-```bash
-npm install
-```
-## npm build scripts
-
-# Build
-
-## Install all packages
-
-```bash
-npm install
-```
-
-### dev
-
-`dev` will let you develop you own code with hot reloading on the browser
-
-```bash
-npm run dev
-```
-
-### build
-
-`build` will build and set up a symlink between `dist` and your `dataPath`.
-
-```bash
-npm run build
-```
-
-### build:watch
-
-`build:watch` will build and watch for changes, rebuilding automatically.
-
-```bash
-npm run build:watch
-```
-
-### prettier-format
-
-`prettier-format` launch the prettier plugin based on the configuration [here](./.prettierrc)
-
-```bash
-npm run-script prettier-format
-```
-
-### lint
-
-`lint` launch the eslint process based on the configuration [here](./.eslintrc.json)
-
-```bash
-npm run-script lint
-```
-
-### lint:fix
-
-`lint:fix` launch the eslint process with the fix argument
-
-```bash
-npm run-script lint:fix
-```
-
-## [Changelog](./changelog.md)
+GMs can also restore the module defaults from **Configure Settings → Border Control → Reset settings to default**. The **Enable debug logging** client setting writes extra module messages to the browser console.
 
 ## Issues
 
-Any issues, bugs, or feature requests are always welcome to be reported directly to the [Issue Tracker](https://github.com/p4535992/foundryvtt-border-control/issues ), or using the [Bug Reporter Module](https://foundryvtt.com/packages/bug-reporter/).
+To report a bug or request a feature, visit the project’s [GitHub Issues page](https://github.com/p4535992/foundryvtt-border-control/issues) and search for similar issues. If you don’t find a match, select **New issue**.
+
+## Credits
+
+- **Kandashi** — original Border Control module.
+- **p4535992** — maintenance and the Foundry VTT v14 port.
 
 ## License
 
-- **[injectConfig](https://github.com/theripper93/injectConfig)**: [MIT](https://github.com/theripper93/injectConfig/blob/main/LICENSE)
-- **[Border-Control](https://github.com/kandashi/Border-Control)**: [MIT](https://github.com/kandashi/Border-Control/blob/master/LICENSE)
+See **[Third-party notices](THIRD_PARTY_NOTICES.md)** for the shim’s MIT notice, the optional module’s LGPLv3 license, and Foundry’s platform terms.
 
-This package is under an [MIT license](LICENSE) and the [Foundry Virtual Tabletop Limited License Agreement for module development](https://foundryvtt.com/article/license/).
+- **Border Control** — MIT License. Copyright (c) 2025 p4535992. See the [project license](LICENSE).
+- **Original Border Control module** — MIT License, by Kandashi. See the [upstream license](https://github.com/kandashi/Border-Control/blob/master/LICENSE).
+- **Module template** — MIT License. Copyright (c) 2025 Derek Fredrickson. See the [project license](LICENSE).
+- **Bundled libWrapper shim** — MIT License. Copyright © 2021 fvtt-lib-wrapper Rui Pinheiro. See the [upstream shim license](https://github.com/ruipin/fvtt-lib-wrapper/blob/master/shim/LICENSE).
+- **Optional libWrapper module** — the separately installed library uses the GNU Lesser General Public License, version 3. See the [libWrapper project](https://github.com/ruipin/fvtt-lib-wrapper) and its [license](https://github.com/ruipin/fvtt-lib-wrapper/blob/master/LICENSE).
+- **Foundry Virtual Tabletop** — the platform has its own [End User License Agreement](https://foundryvtt.com/article/license/), including the Limited License for Package Development.
 
-## Credit
+Keep the licenses and attribution notices with any copy you distribute.
 
-Thanks to anyone who helps me with this code! I appreciate the user community's feedback on this project!
+### MIT terms for the module, template and bundled shim
 
-- Ty to [theripper93](https://github.com/theripper93) for the module [injectConfig](https://github.com/theripper93/injectConfig)
-- Ty to [kandashi](https://github.com/kandashi) for the module [Border-Control](https://github.com/kandashi/Border-Control)
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
