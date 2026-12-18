@@ -2,15 +2,24 @@
   "__MODULE_ID__": {
     "Labels": {
       "BorderControl": "Border Control",
-      "DisableBorder": "Disable Border Control disposition",
-      "CustomColorInt": "Custom color token (INT)",
-      "CustomColorExt": "Custom color token (EXT)",
-      "CustomFrameOpacity": "Custom color token frame opacity",
-      "CustomBaseOpacity": "Custom color token base opacity",
+      "DisableBorder": "Hide the border of this token",
+      "CustomColorInt": "Inner border color",
+      "CustomColorExt": "Outer border color",
       "ToggleBorder": "Toggle Border Control",
       "ChooseCustomColor": "Choose the border control color",
       "ApplyCustomColor": "Apply custom color",
       "DoNothing": "Do nothing"
+    },
+    "TokenConfig": {
+      "Intro": "These settings apply to this token only and override the world border colors.",
+      "SectionBorder": "Border",
+      "SectionColors": "Custom colors",
+      "DisableHint": "Do not draw the Border Control border on this token.",
+      "CustomColorIntHint": "Inner stroke color. Keep black to use the color of the token disposition.",
+      "CustomColorExtHint": "Outer stroke color. Keep black to use the color of the token disposition."
+    },
+    "Hud": {
+      "CustomColorHint": "Applies to every controlled token."
     },
     "Settings": {
       "ReportIssue": "Report an issue",

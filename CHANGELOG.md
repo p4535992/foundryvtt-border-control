@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Token configuration tab with per-token border flags: disable the border, custom inner and outer colors, frame opacity and base opacity.
+- Token configuration tab with per-token border flags: disable the border and set the custom inner and outer colors, each control with its own inline hint.
 - Token HUD control to toggle the border of every controlled token, with a context menu for the custom colors.
 - Border color source setting that follows either the token disposition or the actor folder color.
 - Public API access to the border renderer through `game.modules.get("border-control").api.border` and `api.refreshBorders()`.
@@ -23,11 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt the module on the Foundry VTT v14 module template: ESM sources, Vite build, ApplicationV2 windows, typed declarations and release tooling.
 - Border rendering uses the PixiJS v7 graphics API shipped with Foundry 14 (`lineStyle` followed by `drawCircle`, `drawEllipse`, `drawPolygon` or `drawRoundedRect`), because Foundry replaces `PIXI.Graphics` with the smooth graphics implementation, which has no `stroke()` shortcut.
 - Border shapes follow the shape computed by the core Token class (`token.shape`), including ellipse and trapezoid tokens; the grid polygon and the rounded rectangle remain as fallbacks.
-- `Token.prototype._getBorderColor` and `Token.prototype.getRingColors` are registered as `WRAPPER`s that call the core lookup when the module does not draw the border or has no ring color to apply, while `Token.prototype._refreshBorder` stays an `OVERRIDE`.
+- `foundry.canvas.placeables.Token.prototype._getBorderColor` and `foundry.canvas.placeables.Token.prototype.getRingColors` are registered as `WRAPPER`s that always call the wrapped core lookup, while `foundry.canvas.placeables.Token.prototype._refreshBorder` stays an `OVERRIDE`; the namespaced Token class replaces the global `Token` alias that Foundry 14 deprecates.
 - The border `Graphics` is stacked above the sibling border containers of the same token, so the module border covers the token-factions frame where the two overlap, while it stays below the token bars and nameplate; `Token.prototype._refreshState` is wrapped to re-apply the order after the core resets it, and the hover highlight is preserved.
 - Border color, width, offset, grid scaling, zoom scaling and permanent borders are configurable through module settings.
-- A hidden token keeps its border at the `hiddenTokenAlpha` opacity (0.5 by default, matching the core hidden token alpha), and the `updateToken` hook redraws the border when the `hidden` state changes.
-- Token configuration and HUD controls are injected from the generic `render` hook as well as the legacy render hooks, and skip elements they already added.
+- A hidden token keeps its border at the `hiddenTokenAlpha` opacity (0.5 by default, matching the core hidden token alpha). The `updateToken` hook redraws the border when the `hidden` state or the module flags change, because Foundry 14 refreshes the border only for the `hidden` state, and the border path is drawn even while the token is not visible, as the core does, so the border is already in place when the token becomes visible again.
+- Token configuration and HUD controls are injected from the generic `render` hook as well as the legacy render hooks, skip elements they already added, and the token configuration tab removes the panel of a previous render before inserting the fresh one.
 
 ### Fixed
 
@@ -37,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The border color is selected directly from the settings and token flags instead of being recovered by comparing the color returned by the core lookup, so another module that wraps the color lookup no longer hides the border and tokens sharing a color keep the right outer color.
 - Hexagonal token borders no longer drift away from the cell when the token is not at the scene origin.
 - Setting changes redraw every token border instead of leaving stale geometry on the canvas.
+- The token configuration tab no longer accumulates a Border Control panel on every save: the stale panel is removed before the new one is inserted, so the disable checkbox keeps a single value instead of an array.
+- The `_getBorderColor` wrapper always calls the wrapped core lookup, because libWrapper unregisters a `WRAPPER` that does not chain it; the token configuration flag path no longer loses the border when the wrapper is dropped.
+- The border survives the token configuration preview: the sheet hides the real token while it edits a preview clone, and the border is drawn again when the sheet closes.
+- `api.setTokenFlags()` clears a token flag with the Foundry 14 `ForcedDeletion` operator instead of the removed `-=` key syntax.
+- Idle tokens on the active token layer keep their disposition colors, because Foundry 14 raises `highlightObjects` only while the highlight key is held.
 
 ### Removed
 

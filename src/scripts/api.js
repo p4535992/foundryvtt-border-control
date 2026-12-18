@@ -239,7 +239,8 @@ export class ModuleApi {
     const updates = {};
     for (const [key, value] of Object.entries(flags)) {
       assertTokenFlagKey(key);
-      updates[value === null ? `flags.${MODULE_ID}.-=${key}` : `flags.${MODULE_ID}.${key}`] = value;
+      // Foundry 14 removes a data field with the ForcedDeletion operator instead of the legacy "-=" key.
+      updates[`flags.${MODULE_ID}.${key}`] = value === null ? new foundry.data.operators.ForcedDeletion() : value;
     }
     if (Object.keys(updates).length === 0) return;
     await this.#whenReady;

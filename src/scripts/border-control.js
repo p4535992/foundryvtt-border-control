@@ -72,6 +72,8 @@ function toFiniteNumber(value, fallback) {
 
 /**
  * Check whether the token border is currently highlighted.
+ * Foundry 14 raises `highlightObjects` only while the highlight key is held, so the active token
+ * layer is what keeps the disposition colors on the idle tokens of the canvas in use.
  * @param {TokenPlaceable} token - Token placeable.
  * @param {boolean} hoverActive - Whether the hover state is active.
  * @returns {boolean}
@@ -79,6 +81,7 @@ function toFiniteNumber(value, fallback) {
 function isBorderHighlighted(token, hoverActive) {
   if (hoverActive) return true;
   if (token.layer?.highlightObjects) return true;
+  if (token.layer?.active) return true;
   return Boolean(readBorderSetting(BORDER_SETTING_KEYS.permanentBorder));
 }
 
@@ -465,27 +468,28 @@ function buildTokenConfigContext(tokenDocument) {
   const flags = tokenDocument.flags?.[MODULE_ID] ?? {};
   const label = (key) => game.i18n.localize(translationKey(key));
   return {
+    rootId: `${MODULE_ID}-${tokenDocument.id ?? "token"}`,
     flagPrefix: `flags.${MODULE_ID}`,
     flags: {
       disable: BORDER_FLAGS.DISABLE,
       customColorInt: BORDER_FLAGS.CUSTOM_COLOR_INT,
       customColorExt: BORDER_FLAGS.CUSTOM_COLOR_EXT,
-      customFrameOpacity: BORDER_FLAGS.CUSTOM_FRAME_OPACITY,
-      customBaseOpacity: BORDER_FLAGS.CUSTOM_BASE_OPACITY,
     },
     values: {
       disable: Boolean(flags[BORDER_FLAGS.DISABLE]),
       customColorInt: normalizeHexColor(flags[BORDER_FLAGS.CUSTOM_COLOR_INT], "#000000"),
       customColorExt: normalizeHexColor(flags[BORDER_FLAGS.CUSTOM_COLOR_EXT], "#000000"),
-      customFrameOpacity: toFiniteNumber(flags[BORDER_FLAGS.CUSTOM_FRAME_OPACITY], 0.5),
-      customBaseOpacity: toFiniteNumber(flags[BORDER_FLAGS.CUSTOM_BASE_OPACITY], 0.5),
     },
     labels: {
+      intro: label("TokenConfig.Intro"),
+      sectionBorder: label("TokenConfig.SectionBorder"),
+      sectionColors: label("TokenConfig.SectionColors"),
       disable: label("Labels.DisableBorder"),
+      disableHint: label("TokenConfig.DisableHint"),
       customColorInt: label("Labels.CustomColorInt"),
+      customColorIntHint: label("TokenConfig.CustomColorIntHint"),
       customColorExt: label("Labels.CustomColorExt"),
-      customFrameOpacity: label("Labels.CustomFrameOpacity"),
-      customBaseOpacity: label("Labels.CustomBaseOpacity"),
+      customColorExtHint: label("TokenConfig.CustomColorExtHint"),
     },
   };
 }
@@ -588,6 +592,9 @@ export class BorderFrame {
       `${MODULE_PATH}/templates/token-config.hbs`,
       buildTokenConfigContext(tokenDocument),
     );
+    // A previous render can leave its panel in place, because the sheet replaces only its own parts,
+    // so the stale panel is removed before the fresh one is inserted.
+    for (const stale of form.querySelectorAll(`.tab[data-tab="${MODULE_ID}"]`)) stale.remove();
     const footer = form.querySelector("footer");
     if (footer) footer.before(panel);
     else form.append(panel);
@@ -618,11 +625,15 @@ export class BorderFrame {
     if (container.querySelector(".border-frame-toggle")) return;
 
     const disabled = Boolean(tokenDocument.getFlag(MODULE_ID, BORDER_FLAGS.DISABLE));
-    const button = document.createElement("div");
+    // The core HUD controls are buttons: keep the same element so the control is focusable and labelled.
+    const button = document.createElement("button");
+    button.type = "button";
     button.className = `control-icon border-frame-toggle${disabled ? " active" : ""}`;
-    button.title = game.i18n.localize(translationKey("Labels.ToggleBorder"));
+    button.setAttribute("aria-label", game.i18n.localize(translationKey("Labels.ToggleBorder")));
+    button.dataset.tooltip = "";
     const icon = document.createElement("i");
     icon.className = "fa-solid fa-border-style";
+    icon.setAttribute("inert", "");
     button.append(icon);
     button.addEventListener("click", (event) => {
       void BorderFrame.toggleBorder(tokenDocument, event);
@@ -664,35 +675,44 @@ export class BorderFrame {
   static async toggleCustomBorder(tokenDocument) {
     const flags = tokenDocument?.flags?.[MODULE_ID] ?? {};
     const label = (key) => foundry.utils.escapeHTML(game.i18n.localize(translationKey(key)));
+    const rootId = `${MODULE_ID}-hud`;
     const content = `
-      <div class="form-group">
-        <label>${label("Labels.CustomColorInt")}</label>
-        <input type="color" name="customColorInt" value="${normalizeHexColor(flags[BORDER_FLAGS.CUSTOM_COLOR_INT], "#000000")}">
-      </div>
-      <div class="form-group">
-        <label>${label("Labels.CustomColorExt")}</label>
-        <input type="color" name="customColorExt" value="${normalizeHexColor(flags[BORDER_FLAGS.CUSTOM_COLOR_EXT], "#000000")}">
-      </div>
-      <div class="form-group">
-        <label>${label("Labels.CustomFrameOpacity")}</label>
-        <input type="number" name="customFrameOpacity" min="0" max="1" step="0.1"
-          value="${toFiniteNumber(flags[BORDER_FLAGS.CUSTOM_FRAME_OPACITY], 0.5)}">
-      </div>
-      <div class="form-group">
-        <label>${label("Labels.CustomBaseOpacity")}</label>
-        <input type="number" name="customBaseOpacity" min="0" max="1" step="0.1"
-          value="${toFiniteNumber(flags[BORDER_FLAGS.CUSTOM_BASE_OPACITY], 0.5)}">
+      <div class="border-frame border-frame-dialog">
+        <p class="hint">${label("Hud.CustomColorHint")}</p>
+        <div class="form-group slim">
+          <label for="${rootId}-int">${label("Labels.CustomColorInt")}</label>
+          <div class="form-fields">
+            <input id="${rootId}-int" type="color" name="customColorInt"
+              value="${normalizeHexColor(flags[BORDER_FLAGS.CUSTOM_COLOR_INT], "#000000")}">
+          </div>
+          <p class="hint">${label("TokenConfig.CustomColorIntHint")}</p>
+        </div>
+        <div class="form-group slim">
+          <label for="${rootId}-ext">${label("Labels.CustomColorExt")}</label>
+          <div class="form-fields">
+            <input id="${rootId}-ext" type="color" name="customColorExt"
+              value="${normalizeHexColor(flags[BORDER_FLAGS.CUSTOM_COLOR_EXT], "#000000")}">
+          </div>
+          <p class="hint">${label("TokenConfig.CustomColorExtHint")}</p>
+        </div>
       </div>`;
 
     await new foundry.applications.api.DialogV2({
+      classes: ["dialog", MODULE_ID],
       window: { title: game.i18n.localize(translationKey("Labels.ChooseCustomColor")) },
       content,
       modal: true,
       buttons: [
-        { action: "cancel", label: game.i18n.localize(translationKey("Labels.DoNothing")), default: true },
+        {
+          action: "cancel",
+          icon: "fa-solid fa-xmark",
+          label: game.i18n.localize(translationKey("Labels.DoNothing")),
+        },
         {
           action: "apply",
+          icon: "fa-solid fa-check",
           label: game.i18n.localize(translationKey("Labels.ApplyCustomColor")),
+          default: true,
           callback: (event, button, dialog) => BorderFrame.applyCustomBorder(dialog.element),
         },
       ],
@@ -700,7 +720,7 @@ export class BorderFrame {
   }
 
   /**
-   * Store the custom border values read from the dialog on the controlled tokens.
+   * Store the custom border colors read from the dialog on the controlled tokens.
    * @param {HTMLElement} element - Rendered dialog element.
    * @returns {Promise<void>}
    */
@@ -709,8 +729,6 @@ export class BorderFrame {
     const updates = {
       [`flags.${MODULE_ID}.${BORDER_FLAGS.CUSTOM_COLOR_INT}`]: normalizeHexColor(read("customColorInt"), "#000000"),
       [`flags.${MODULE_ID}.${BORDER_FLAGS.CUSTOM_COLOR_EXT}`]: normalizeHexColor(read("customColorExt"), "#000000"),
-      [`flags.${MODULE_ID}.${BORDER_FLAGS.CUSTOM_FRAME_OPACITY}`]: toFiniteNumber(read("customFrameOpacity"), 0.5),
-      [`flags.${MODULE_ID}.${BORDER_FLAGS.CUSTOM_BASE_OPACITY}`]: toFiniteNumber(read("customBaseOpacity"), 0.5),
     };
     for (const token of globalThis.canvas?.tokens?.controlled ?? []) {
       try {
@@ -789,6 +807,8 @@ export class BorderFrame {
   /**
    * Redraw the border of one token. Registered as an override of the core border refresh.
    * A hidden token keeps the border at the configured hidden token opacity so the border fades together with the token.
+   * The path is drawn even while the token is not visible, as the core does, so the border is already in place
+   * when the token becomes visible again, for example after the token configuration preview is closed.
    * @returns {void}
    */
   static newBorder() {
@@ -800,7 +820,6 @@ export class BorderFrame {
     token.border.position.set(0, 0);
     token.border.alpha = token.document?.hidden ? hiddenBorderAlpha() : 1;
     BorderFrame.stackBorder(token);
-    if (!token.visible) return;
     if (!BorderFrame.isBorderActive(token)) return;
     // A Dynamic Token Ring draws the border itself and receives the module color through getRingColors().
     if (isDynamicRingActive(token)) {
@@ -878,17 +897,18 @@ export class BorderFrame {
 
   /**
    * Return the border color used by the core token rendering. Registered as a wrapper of the core color
-   * lookup, so the original lookup runs when this module does not draw the border.
+   * lookup, so the original lookup always runs, as libWrapper requires, and the module color replaces its
+   * result only when this module draws the border.
    * @param {(...args: unknown[]) => number} [wrapped] - Original core border color lookup supplied by the wrapper.
    * @returns {number} Hex color used to depict the border.
    */
   static newBorderColor(wrapped) {
     const token = this;
     if (!BorderFrame.defaultColors) BorderFrame.onInit();
-    const original = () =>
+    const original =
       typeof wrapped === "function" ? wrapped.call(token) : dispositionColorNumber("NEUTRAL", FALLBACK_COLOR);
-    if (!BorderFrame.isBorderActive(token)) return original();
-    return BorderFrame.selectBorderGraphic(token)?.INT ?? original();
+    if (!BorderFrame.isBorderActive(token)) return original;
+    return BorderFrame.selectBorderGraphic(token)?.INT ?? original;
   }
 
   /**
@@ -937,13 +957,15 @@ export class BorderFrame {
   }
 
   /**
-   * Redraw the border of a token whose hidden state changed, so the border opacity follows the token.
+   * Redraw the border of a token whose hidden state or module flags changed, so the border opacity
+   * and the token overrides follow the document. Foundry 14 refreshes the border only when the hidden
+   * state changes, so a flag update from the token configuration sheet needs this redraw.
    * @param {TokenDocumentView} tokenDocument - Updated token document.
    * @param {object} [changes] - Differential update data.
    * @returns {void}
    */
   static onTokenUpdated(tokenDocument, changes) {
-    if (!changes || !("hidden" in changes)) return;
+    if (!changes || !("hidden" in changes || "flags" in changes)) return;
     const token = globalThis.canvas?.tokens?.get?.(tokenDocument?.id);
     if (!token?.border) return;
     try {

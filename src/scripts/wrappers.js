@@ -11,6 +11,9 @@ import { logger } from "./logger.js";
 
 let fallbackWarningScheduled = false;
 
+/** Global path of the Token placeable class, which Foundry 14 namespaces under foundry.canvas.placeables. */
+const TOKEN_CLASS = "foundry.canvas.placeables.Token";
+
 /**
  * Collect the wrapper definitions that are active for the current world.
  * The border refresh is replaced outright, while the border color lookup and the
@@ -21,10 +24,30 @@ let fallbackWarningScheduled = false;
 function getConfiguredDefinitions() {
   if (!isBorderControlEnabled()) return [];
   return [
-    { target: "Token.prototype._refreshBorder", wrapper: BorderFrame.newBorder, type: "OVERRIDE", options: {} },
-    { target: "Token.prototype._refreshState", wrapper: BorderFrame.newBorderState, type: "WRAPPER", options: {} },
-    { target: "Token.prototype._getBorderColor", wrapper: BorderFrame.newBorderColor, type: "WRAPPER", options: {} },
-    { target: "Token.prototype.getRingColors", wrapper: BorderFrame.newRingColors, type: "WRAPPER", options: {} },
+    {
+      target: `${TOKEN_CLASS}.prototype._refreshBorder`,
+      wrapper: BorderFrame.newBorder,
+      type: "OVERRIDE",
+      options: {},
+    },
+    {
+      target: `${TOKEN_CLASS}.prototype._refreshState`,
+      wrapper: BorderFrame.newBorderState,
+      type: "WRAPPER",
+      options: {},
+    },
+    {
+      target: `${TOKEN_CLASS}.prototype._getBorderColor`,
+      wrapper: BorderFrame.newBorderColor,
+      type: "WRAPPER",
+      options: {},
+    },
+    {
+      target: `${TOKEN_CLASS}.prototype.getRingColors`,
+      wrapper: BorderFrame.newRingColors,
+      type: "WRAPPER",
+      options: {},
+    },
   ];
 }
 

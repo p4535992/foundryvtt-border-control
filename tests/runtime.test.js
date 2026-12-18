@@ -866,6 +866,9 @@ test("the public API reads and writes every module setting", async (t) => {
 
 test("the public API reads and writes the border flags of a token", async (t) => {
   const previousCanvas = globalThis.canvas;
+  const previousFoundry = globalThis.foundry;
+  class ForcedDeletion {}
+  globalThis.foundry = { ...(previousFoundry ?? {}), data: { operators: { ForcedDeletion } } };
   const flags = { [BORDER_FLAGS.DISABLE]: true };
   const updates = [];
   let refreshes = 0;
@@ -881,6 +884,8 @@ test("the public API reads and writes the border flags of a token", async (t) =>
   t.after(() => {
     if (previousCanvas === undefined) delete globalThis.canvas;
     else globalThis.canvas = previousCanvas;
+    if (previousFoundry === undefined) delete globalThis.foundry;
+    else globalThis.foundry = previousFoundry;
   });
 
   const { api, markReady } = createApiController();
@@ -896,7 +901,7 @@ test("the public API reads and writes the border flags of a token", async (t) =>
   assert.deepEqual(updates, [
     {
       [`flags.${MODULE_ID}.${BORDER_FLAGS.CUSTOM_COLOR_INT}`]: "#112233",
-      [`flags.${MODULE_ID}.-=${BORDER_FLAGS.DISABLE}`]: null,
+      [`flags.${MODULE_ID}.${BORDER_FLAGS.DISABLE}`]: new ForcedDeletion(),
     },
   ]);
   assert.equal(refreshes, 1);
@@ -907,7 +912,7 @@ test("the public API reads and writes the border flags of a token", async (t) =>
   assert.equal(updates.length, 1);
 });
 
-test("the updateToken hook redraws the border only when the hidden state changes", (t) => {
+test("the updateToken hook redraws the border when the hidden state or the flags change", (t) => {
   withBorderEnvironment(t);
   const previousCanvas = globalThis.canvas;
   const token = createBorderToken({ hidden: true });
@@ -923,6 +928,10 @@ test("the updateToken hook redraws the border only when the hidden state changes
   BorderFrame.onTokenUpdated({ id: "token-1" }, { hidden: true });
   assert.equal(token.border.alpha, 0.5);
   assert.ok(token.calls.some((entry) => entry.call === "lineStyle"));
+
+  token.calls.length = 0;
+  BorderFrame.onTokenUpdated({ id: "token-1" }, { flags: { [MODULE_ID]: { [BORDER_FLAGS.DISABLE]: true } } });
+  assert.ok(token.calls.some((entry) => entry.call === "clear"));
 });
 
 test("a dynamic ring token skips the module border and receives the module ring color", (t) => {

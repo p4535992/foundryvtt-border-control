@@ -278,7 +278,7 @@ Reserve the `compat-` and `compat_` action prefixes for the adapter. A registere
 
 ### libWrapper integration
 
-The integration wraps the three core token border methods while **Enable Border Control** is on: `Token.prototype._refreshBorder` as an `OVERRIDE`, and `Token.prototype._getBorderColor` and `Token.prototype.getRingColors` as `WRAPPER`s. Each wrapper keeps the core lookup in the chain when the module skips a border, and the ring wrapper adds the module inner color to a Dynamic Token Ring. The manifest recommends the lib-wrapper module, and the module still works without it through the bundled fallback.
+The integration wraps the core token border methods while **Enable Border Control** is on: `foundry.canvas.placeables.Token.prototype._refreshBorder` as an `OVERRIDE`, `foundry.canvas.placeables.Token.prototype._refreshState` as a `WRAPPER` that re-applies the border stacking order and the permanent border visibility, and `foundry.canvas.placeables.Token.prototype._getBorderColor` and `foundry.canvas.placeables.Token.prototype.getRingColors` as `WRAPPER`s. Each wrapper calls the wrapped lookup, as libWrapper requires, and the ring wrapper adds the module inner color to a Dynamic Token Ring. The targets use the namespaced Token class, because Foundry 14 deprecates the global `Token` alias. The manifest recommends the lib-wrapper module, and the module still works without it through the bundled fallback.
 
 Features that need the full libWrapper API should declare it as a dependency. The included fallback supports basic wrapping and does not provide the full API or conflict management. Preserve the wrapped function's return value and its `this` binding.
 
