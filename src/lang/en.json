@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "border-control": {
     "Labels": {
       "BorderControl": "Border Control",
       "DisableBorder": "Hide the border of this token",

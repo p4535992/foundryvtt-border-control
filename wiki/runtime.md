@@ -25,7 +25,7 @@ The runtime is JavaScript ES modules targeting Foundry VTT 14. Foundry loads the
 | `src/scripts/applications/module-settings.js`  | `ModuleSettingsApplication`                                                                   |
 | `src/scripts/wrappers.js`                      | libWrapper registrations for the border refresh, border color and ring color lookups          |
 | `src/scripts/lib/libwrapper-shim.js`           | Attributed, limited libWrapper fallback                                                       |
-| `src/lang/`                                    | Translation JSON authored under the `__MODULE_ID__` root                                      |
+| `src/lang/`                                    | Translation JSON authored under the `border-control` root                                     |
 | `src/templates/module-settings.hbs`            | Settings application template                                                                 |
 | `src/templates/token-config.hbs`               | Border Control tab of the token configuration window                                          |
 | `src/styles/module.scss`                       | Styles scoped using injected `$module-id`                                                     |
@@ -37,7 +37,7 @@ Keep feature logic in the component that owns it. Add focused service or feature
 
 Only `src/module.json`, `package.json`, and `src/scripts/constants.js` need manual identity edits. Keep the three versions identical, the package name equal to the module id and `MODULE_ID`, and the manifest title equal to `MODULE_TITLE`. Constants are explicit exported string literals; paths, query names, and localization keys derive from them.
 
-The source language root is `__MODULE_ID__`. Build, watch, and hot mode transform that root structurally into the current module id. Sass receives `$module-id` from Vite, so `.#{$module-id}` scopes the generic `.module-settings` styles. Application class names and template filenames remain generic. See [configuration](configuration.md) for the identity contract.
+The translation root is `border-control`. Build, watch, and hot mode validate it against the manifest and preserve the original JSON. Sass receives `$module-id` from Vite, so `.#{$module-id}` scopes the generic `.module-settings` styles. Application class names and template filenames remain generic. See [configuration](configuration.md) for the identity contract.
 
 Release packaging preserves the source version and generates release URLs. The API reports the installed package version, with `MODULE_VERSION` as a development fallback.
 
@@ -229,7 +229,7 @@ Use a licensed Foundry installation and a disposable world. Record the exact Fou
 5. Call `Promise.all([api.open(), api.openSettings()])` and confirm a single application instance and no duplicate listeners.
 6. Exercise `getStatus` against one user, the active GM, everyone, and others. Inspect each multi-user outcome. Check behavior with QUERY_USER allowed and denied, no active GM, a disconnected target, and a timeout.
 7. For any new mutating action, verify that unauthorized callers are rejected before changes occur, including a payload containing a false caller id. Test its actual feature-specific ownership policy.
-8. Rename a test copy through the three identity files, rebuild, and verify translated keys, style scoping, template paths, API identity, and query names. Test translation/style changes in watch and hot mode.
+8. Change the ID in a test copy of the manifest, package metadata, constants and translation roots, rebuild, and verify translated keys, style scoping, template paths, API identity, and query names. Test translation/style changes in watch and hot mode.
 9. Enable a Dynamic Token Ring on a test token and confirm that the ring replaces the module border and takes the module inner color, while a token without the ring keeps the drawn border. Check the ring color after hover, control and disposition changes, and confirm that the ring background is unchanged.
 10. Hide a token with the HUD eye control and confirm that the border fades to half opacity together with the token, then reappears at full opacity when the token is shown again. Confirm that a player client draws no border for the hidden token.
 11. Enable token-factions on the same world and confirm that the Border Control border covers the faction frame where the two overlap, that the token bars and nameplate stay above the border, and that hovering a token still brings the border above every child. Hover a token without controlling it and confirm that the core highlight raises the border above every child, then move the pointer away and confirm that the border returns below the bars and nameplate.
