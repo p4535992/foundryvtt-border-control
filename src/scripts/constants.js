@@ -8,7 +8,7 @@ export const MODULE_ID = "border-control";
 /** Display name used in application windows. */
 export const MODULE_TITLE = "Border Control";
 /** Source version validated against the manifest. */
-export const MODULE_VERSION = "14.0.0";
+export const MODULE_VERSION = "14.0.1";
 /** Base path for resources served by this module. */
 export const MODULE_PATH = `modules/${MODULE_ID}`;
 
