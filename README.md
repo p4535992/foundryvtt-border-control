@@ -24,7 +24,7 @@ This is a maintained Foundry VTT 14 port of [Border-Control](https://github.com/
 
 ![Illustration of colored token borders](wiki/images/Border%20Control.png)
 
-*Illustrative screenshot from an earlier version.*
+_Illustrative screenshot from an earlier version._
 
 [Documentation](wiki/README.md) · [API](wiki/api/api.md) · [Changelog](CHANGELOG.md)
 
@@ -61,9 +61,9 @@ For a specific version, use the `module.json` asset from its [release page](http
 
 Open **Configure Settings → Border Control** and select a source in **Generate token faction color from**:
 
-| Color source | Behavior |
-| --- | --- |
-| A token's disposition | Uses the configured inner and outer disposition colors, subject to ownership and Foundry's highlight state. |
+| Color source            | Behavior                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A token's disposition   | Uses the configured inner and outer disposition colors, subject to ownership and Foundry's highlight state.                                       |
 | An actor's folder color | Uses the actor folder color and the configured actor folder external color when the token is highlighted; otherwise, the neutral palette is used. |
 
 The active token layer, hover and Foundry's highlight controls determine when disposition colors are displayed. Controlled tokens and tokens owned by the current player receive the controlled color in disposition mode. A secret disposition is not revealed by its secret color to a user who does not own the token.
@@ -99,41 +99,41 @@ The HUD button's position can be configured in the module settings.
 
 ![Example of the Border Control token HUD](wiki/images/Border_Control_HUD.PNG)
 
-*Illustrative screenshot from an earlier version; the Foundry VTT 14 interface may look different.*
+_Illustrative screenshot from an earlier version; the Foundry VTT 14 interface may look different._
 
 ## Module settings
 
 **World** settings affect the shared world; **Client** settings affect the current user's local palette or diagnostics. Defaults shown below are registered defaults, not necessarily values already saved in an existing world.
 
-| Setting | Scope | Default | Description |
-| --- | --- | --- | --- |
-| Enable Border Control | World | On | Enable the native border replacement. Changing this requires a reload. |
-| Generate token faction color from | World | Token disposition | Select disposition or actor folder colors. |
-| Remove borders | World | None | None, Non owned or All. |
-| Permanent border | World | Off | Keep eligible borders visible and double the width of controlled tokens. |
-| Override default border width | World | Core border thickness | Set the stroke width in pixels. |
-| Grid scaling | World | Off | Scale the border width relative to a 100 px grid. |
-| Border offset | World | 0 px | Move the border relative to the token edge. |
-| Circular borders | World | Off | Force a circular outline. |
-| Zoom scaling | World | On | Scale the border thickness with the canvas zoom. |
-| Scale borders | World | Off | Follow the token texture scale. |
-| Hidden token border opacity | World | 0.5 | Hidden token border opacity, from 0 to 1. |
-| Border HUD element | World | On | Show the border toggle in the GM's token HUD. |
-| HUD column | World | Right | Left or right. |
-| HUD top or bottom | World | Bottom | Top or bottom of the chosen column. |
-| Color: actor folder external | World | `#000000` | Outer border color for the actor folder color source. |
-| Enable debug logging | Client | Off | Write additional module messages to the current browser console. |
+| Setting                           | Scope  | Default               | Description                                                              |
+| --------------------------------- | ------ | --------------------- | ------------------------------------------------------------------------ |
+| Enable Border Control             | World  | On                    | Enable the native border replacement. Changing this requires a reload.   |
+| Generate token faction color from | World  | Token disposition     | Select disposition or actor folder colors.                               |
+| Remove borders                    | World  | None                  | None, Non owned or All.                                                  |
+| Permanent border                  | World  | Off                   | Keep eligible borders visible and double the width of controlled tokens. |
+| Override default border width     | World  | Core border thickness | Set the stroke width in pixels.                                          |
+| Grid scaling                      | World  | Off                   | Scale the border width relative to a 100 px grid.                        |
+| Border offset                     | World  | 0 px                  | Move the border relative to the token edge.                              |
+| Circular borders                  | World  | Off                   | Force a circular outline.                                                |
+| Zoom scaling                      | World  | On                    | Scale the border thickness with the canvas zoom.                         |
+| Scale borders                     | World  | Off                   | Follow the token texture scale.                                          |
+| Hidden token border opacity       | World  | 0.5                   | Hidden token border opacity, from 0 to 1.                                |
+| Border HUD element                | World  | On                    | Show the border toggle in the GM's token HUD.                            |
+| HUD column                        | World  | Right                 | Left or right.                                                           |
+| HUD top or bottom                 | World  | Bottom                | Top or bottom of the chosen column.                                      |
+| Color: actor folder external      | World  | `#000000`             | Outer border color for the actor folder color source.                    |
+| Enable debug logging              | Client | Off                   | Write additional module messages to the current browser console.         |
 
 The following palette settings are **client-scoped**. Inner defaults use Foundry's configured disposition colors when available; the listed hex values are the module's fallbacks.
 
-| Color | Fallback inner color | Default external color |
-| --- | --- | --- |
-| Controlled | `#FF9829` | `#000000` |
-| Hostile | `#E72124` | `#000000` |
-| Friendly | `#43DFDF` | `#000000` |
-| Neutral | `#F1D836` | `#000000` |
-| Party | `#33BC4E` | `#000000` |
-| Secret | `#A612D4` | `#000000` |
+| Color      | Fallback inner color | Default external color |
+| ---------- | -------------------- | ---------------------- |
+| Controlled | `#FF9829`            | `#000000`              |
+| Hostile    | `#E72124`            | `#000000`              |
+| Friendly   | `#43DFDF`            | `#000000`              |
+| Neutral    | `#F1D836`            | `#000000`              |
+| Party      | `#33BC4E`            | `#000000`              |
+| Secret     | `#A612D4`            | `#000000`              |
 
 The GM can restore the module's visible settings through **Reset settings to default**. The reset does not remove per-token customizations.
 
@@ -145,15 +145,15 @@ All information about the API, readiness, settings, token flags, border refresh 
 
 ## Compatibility
 
-| Component | Support |
-| --- | --- |
-| Foundry VTT | Version 14 only, according to the current manifest. |
-| Game systems | No required game system. Runtime checks are documented for D&D5e 6.1.2 on Foundry 14.371. |
-| Token geometry | Square, circular, elliptical and hexagonal shapes, following Foundry's token geometry. |
-| Dynamic Token Rings | Native ring retained, with module-selected ring color. Verified with D&D5e 6.1.2 in the documented runtime checks. |
-| libWrapper | Recommended, not required. A basic bundled shim provides fallback wrapper support. |
-| socketlib | Not required. Native Foundry queries are used, with an optional socketlib-style compatibility adapter. |
-| Token Factions | Tested together with Token Factions 14.0.0: Border Control draws above the faction frame where they overlap and normally below token bars and nameplates. |
+| Component           | Support                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Foundry VTT         | Version 14 only, according to the current manifest.                                                                                                       |
+| Game systems        | No required game system. Runtime checks are documented for D&D5e 6.1.2 on Foundry 14.371.                                                                 |
+| Token geometry      | Square, circular, elliptical and hexagonal shapes, following Foundry's token geometry.                                                                    |
+| Dynamic Token Rings | Native ring retained, with module-selected ring color. Verified with D&D5e 6.1.2 in the documented runtime checks.                                        |
+| libWrapper          | Recommended, not required. A basic bundled shim provides fallback wrapper support.                                                                        |
+| socketlib           | Not required. Native Foundry queries are used, with an optional socketlib-style compatibility adapter.                                                    |
+| Token Factions      | Tested together with Token Factions 14.0.0: Border Control draws above the faction frame where they overlap and normally below token bars and nameplates. |
 
 See the [verification record](wiki/verification.md) for the scenarios tested on Foundry 14.371. Other versions of Foundry or combinations of third-party rendering modules are not claimed as verified.
 
