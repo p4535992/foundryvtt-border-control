@@ -1,6 +1,6 @@
 {
   "name": "border-control",
-  "version": "14.0.0",
+  "version": "14.0.1",
   "description": "Control how token borders are drawn in Foundry Virtual Tabletop.",
   "private": true,
   "type": "module",

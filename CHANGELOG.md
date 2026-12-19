@@ -5,6 +5,12 @@ All notable changes to Border Control are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.0.1] - 2026-12-19
+
+### Fixed
+
+- Package only runtime files from `src/` and compiled packs. Keep the wiki, tests and repository documents out of the module ZIP.
+
 ## [14.0.0] - 2026-12-18
 
 ### Added
@@ -92,4 +98,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix for player accounts loading into a black screen.
 - Fix for cursors not being set correctly on hidden tokens.
 
+[14.0.1]: https://github.com/p4535992/foundryvtt-border-control/releases/tag/14.0.1
 [14.0.0]: https://github.com/p4535992/foundryvtt-border-control/releases/tag/14.0.0
